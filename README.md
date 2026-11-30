@@ -167,11 +167,49 @@ What it can't fix: Android 4.1 leaves TLS 1.2 off by default, so some older apps
 
 ### The game library
 
-`library setup` lists internal storage and any USB drive the OUYA has mounted, with free space, and makes one folder per system plus a `bios` folder under the one you pick, for example `/mnt/usbdrive/Games/snes`. The choice is saved on the OUYA in `/sdcard/libreouya/library.conf`, so every other step knows where the games are. The OUYA has about 5 GB free inside, so for anything past the 8 and 16-bit systems, use a USB drive. FAT32 caps single files at 4 GB, which only matters for a few PSP images.
+`library setup` lists internal storage and any USB drive the OUYA has mounted, with free space, and makes one folder per system plus a `bios` folder under the one you pick, for example `/mnt/usbdrive/Games/snes`. The choice is saved on the OUYA in `/sdcard/libreouya/library.conf`, so every other step knows where the games are. The OUYA has about 5 GB free inside, so for anything past the 8 and 16-bit systems, use a USB drive (see "Using a USB drive for games" below for what to buy and how to format it).
 
 If adb can't write to the drive (some firmwares mount USB for the system user only), LibreOuya notices and copies through root instead. Slower, same result.
 
 `library systems` lists the systems, their cores and what to expect. The list lives in `data/systems.list`: one line per system with its folder name, playlist name, file types, cores, BIOS files and folder aliases. Add a system by adding a line.
+
+### Using a USB drive for games
+
+The OUYA has about 5 GB free inside, which is plenty for the 8 and 16-bit systems and not much else. A USB drive holds the rest, and LibreOuya treats it the same as internal storage once `library setup` points at it. Saves and states stay on internal storage either way, so pulling the drive never takes your progress with it.
+
+What to buy:
+
+| | Recommendation | Why |
+| --- | --- | --- |
+| Type | A name-brand USB flash drive, or a small USB SSD | No spin-up, low power, quick random reads when RetroArch scans and loads |
+| Speed | Any USB 2.0 or 3.x drive | The OUYA's port is USB 2.0, so it tops out around 30 to 35 MB/s; a USB 3 drive works, just at 2.0 speed |
+| Size | 32 to 64 GB for everything up to PlayStation; 128 GB or more for big PS1, PSP or arcade sets | 8 and 16-bit sets fit in a few GB; a PS1 game is up to 700 MB (less as CHD); a PSP game is up to 1.8 GB (less as CSO) |
+| Power | Bus-powered flash drive or SSD; a 2.5" hard drive only through a powered USB hub | A spinning drive can pull more at spin-up than the port gives |
+| Format | FAT32, one partition, MBR partition table | The filesystem stock Android 4.1 mounts reliably. Stock 4.1 does not mount exFAT, and I couldn't confirm NTFS on the OUYA |
+
+Skip no-name drives from marketplaces: fake-capacity drives are common, and they corrupt files silently once you go past their real size. On Linux, `f3write` and `f3read` (package `f3`) check a drive's real capacity before you trust it.
+
+FAT32 caps single files at 4 GB. Almost nothing on this list goes past that. Convert CD games to CHD (`chdman` from MAME) and PSP games to CSO to save space; PCSX ReARMed, Genesis Plus GX, Beetle PCE Fast and PPSSPP all read those directly.
+
+Setting it up:
+
+1. Find the drive on your PC. I'm on Kubuntu, so in my case that's `lsblk -o NAME,SIZE,MODEL,TRAN`, and the drive shows up as `sdb` or similar with `TRAN` = `usb`. It depends on your system; `sudo fdisk -l` works too.
+2. Format it. THIS ERASES THE WHOLE DRIVE, SO TRIPLE-CHECK THE DEVICE NAME. Replace `sdX` with yours:
+
+   ```
+   sudo umount /dev/sdX?*
+   sudo parted /dev/sdX --script mklabel msdos mkpart primary fat32 1MiB 100%
+   sudo mkfs.vfat -F 32 -n OUYAGAMES /dev/sdX1
+   ```
+
+   `mkfs.vfat` comes from `dosfstools`, or whichever package your distro calls it. It formats drives over 32 GB as FAT32 just fine; that limit is only in Windows' format dialog.
+3. Plug it into the OUYA's USB port. If you also need the keyboard plugged in, use a hub (a powered one for hard drives).
+4. `./LibreOuya.sh library setup`. The drive shows up in the list with its mount point (`/mnt/usbdrive` on stock firmware) and free space. Pick it, keep the suggested `Games` folder or name your own, and say yes to creating the system folders.
+5. `./LibreOuya.sh library sync ~/roms`, then `library configure` and `library playlists`, or `emulation` for all of it.
+
+You can also fill the drive on your PC instead: once `library setup` has made the folders, plug the drive into your PC, copy games into `Games/<system>`, plug it back into the OUYA and run `library playlists`. Copying on the PC is faster than adb for big sets.
+
+Quit RetroArch before you unplug the drive, and plug it back into the same port before starting RetroArch, or its playlists point at games that aren't there.
 
 ### Copying games
 
@@ -214,17 +252,26 @@ Downloaded cores are cached for 30 days, then fetched again, so they stay curren
 
 ### What runs
 
-My expectations for a Tegra 3 with OpenGL ES 2.0, not yet measured on hardware:
+![Expected emulator performance on the OUYA](docs/emulator-performance.svg)
 
-| System | Expect |
-| --- | --- |
-| NES, SNES, Game Boy family, Genesis, Master System, Game Gear, PC Engine, Atari, Neo Geo Pocket, WonderSwan, arcade | Full speed |
-| PlayStation (PCSX ReARMed) | Full speed for most games |
-| Sega CD, 32X, PC Engine CD | Full speed for most games, with the BIOS |
-| N64 | Light games only. The GLES3 and Vulkan cores won't run |
-| PSP, DS | Slow, some 2D titles are fine |
-| Dreamcast | Not worth it: Flycast needs GLES 3.0 |
-| GameCube, Wii | Not possible |
+These are my expectations for a Tegra 3 with OpenGL ES 2.0, not measurements yet. The chart is drawn by `docs/performance_chart.py`; when real results come in, edit the ratings there and run `python3 docs/performance_chart.py`.
+
+| System | Emulator LibreOuya sets up | Expect | Notes |
+| --- | --- | --- | --- |
+| NES, SNES, Game Boy, Game Boy Color | FCEUmm, Snes9x 2010, Gambatte | Full speed | Snes9x 2010 trades a little accuracy for speed on this CPU |
+| Mega Drive, Master System, Game Gear | Genesis Plus GX | Full speed | |
+| PC Engine, Atari 2600/7800/Lynx, Neo Geo Pocket, WonderSwan | Beetle PCE Fast, Stella 2014, ProSystem, Handy, Beetle NGP, Beetle WSwan | Full speed | Lynx needs `lynxboot.img` |
+| ScummVM adventures | ScummVM (core or standalone) | Full speed | |
+| Game Boy Advance | mGBA | Full speed for most games | Switch a slow game to gpSP |
+| PlayStation | PCSX ReARMed | Full speed for most games | Works without a BIOS; a real one fixes some games |
+| Sega CD, 32X, PC Engine CD | Genesis Plus GX, PicoDrive, Beetle PCE Fast | Full speed for most games | Sega CD and PC Engine CD need their BIOS |
+| Arcade, Neo Geo | FinalBurn Neo, MAME 2003-Plus | Full speed for most games | CPS1/CPS2 and Neo Geo are fine; late 90s 3D boards are not. Romsets must match the core's version |
+| DOS | DOSBox Pure | Lighter games | Early to mid 90s 2D games |
+| Nintendo 64 | Mupen64Plus-Next | Slow, a few games playable | The GLES3 and Vulkan builds won't run on this GPU |
+| Nintendo DS | DraStic (bring your own APK), DeSmuME 2015 | Slow, a few games playable | DraStic is much faster than the core |
+| PSP | PPSSPP 1.19 | Slow, a few games playable | 2D and light 3D titles |
+| Dreamcast | none | Not worth it | Flycast needs OpenGL ES 3.0 |
+| GameCube, Wii | none | Not possible | |
 
 ### Saves and console mode
 
@@ -293,7 +340,7 @@ Why dnsmasq and not Pi-hole or AdGuard Home: the OUYA's kernel is Linux 3.1.10. 
 
 Why Alpine and not Debian: Alpine uses musl, which runs on the OUYA's 3.1.10 kernel. Debian, Ubuntu and every other glibc distro need kernel 3.2 or newer and refuse to start with "FATAL: kernel too old".
 
-How it gets there without anything extra on Android: LibreOuya downloads the latest Alpine mini root filesystem on your PC (checked against the sha256 in Alpine's release list), pulls Alpine's own musl loader and BusyBox out of it, pushes the lot, and has that BusyBox unpack the rest on the OUYA. The default folder is `/data/local/libreouya/linux/rootfs`; an ext4 USB drive works too. FAT32 can't hold Linux files.
+How it gets there without anything extra on Android: LibreOuya downloads the latest Alpine mini root filesystem on your PC (checked against the sha256 in Alpine's release list), pulls Alpine's own musl loader and BusyBox out of it, pushes the lot, and has that BusyBox unpack the rest on the OUYA. The default folder is `/data/local/libreouya/linux/rootfs`, and that's the one to use. FAT32 can't hold Linux files, and stock Android doesn't mount ext4 USB drives by itself, so a drive only works if you mount it yourself before every use.
 
 - `linux enter` opens a root shell in Alpine. `exit` comes back.
 - `linux run 'apk add htop'` runs one command.

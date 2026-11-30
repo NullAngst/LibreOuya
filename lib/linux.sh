@@ -83,7 +83,7 @@ linux_setup() {
 		ok "Alpine is already set up. ./LibreOuya.sh linux status, linux enter or linux remove."
 		return 0
 	fi
-	root=$(prompt_value "Folder for Alpine (internal /data, or an ext4 USB drive; FAT32 cannot hold Linux files)" "$LO_LINUX_ROOT_DEFAULT") || return 0
+	root=$(prompt_value "Folder for Alpine (keep it on /data; FAT32 drives cannot hold Linux files and Android does not mount ext4 drives itself)" "$LO_LINUX_ROOT_DEFAULT") || return 0
 	root=${root%/}
 	safe_value "$root" || die "keep the path to letters, digits and . _ - /"
 	case $root in

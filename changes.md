@@ -19,6 +19,9 @@
 * ROM catalog in `data/roms.list` and `roms`; `rom --from DIR` picks a ROM's zips and their order, and `rom` stops after a recovery zip so CWM can restart into the new recovery, which Lineage 11's bootmenu needs
 * LibreOuya now knows when the OUYA runs a custom ROM: `status` shows it, `firmware`, `oobe` and `store` say they do not apply, `root` leaves the ROM's su alone unless you insist, and F-Droid picks use the ROM's Android version instead of API 16
 * New `tools` bundle: Terminal Emulator and primitive ftpd
+* README: expected emulator performance chart (`docs/emulator-performance.svg`, drawn by `docs/performance_chart.py`) with a per-system table of emulators and notes
+* README: using a USB drive for games, with recommended drive type, size, power and format, Linux formatting steps, CHD/CSO tips and filling the drive on the PC
+* README and the Alpine prompt now say to keep Alpine on /data, since stock Android does not mount ext4 USB drives on its own
 * Removed the stale `libreouya` script, a 1.0.0 copy of `LibreOuya.sh`
 * `push-roms` and `push-bios` now go through the library
 * Dry run shows every adb command the new steps would run

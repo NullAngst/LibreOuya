@@ -98,6 +98,10 @@ Also check the F-Droid pages for RetroArch, PPSSPP and Mupen64Plus AE: when one 
 - `curl -s https://dl-cdn.alpinelinux.org/alpine/latest-stable/releases/armv7/latest-releases.yaml | grep -A12 minirootfs` should still show `flavor`, `file` and `sha256` keys. If the layout changes, fix `alpine_pick` (`lib/linux.sh`) and its test.
 - If Alpine ever drops armv7, pin `LO_ALPINE_BASE` to the last release branch that had it and note it in `changes.md`.
 
+## 6.65 Performance chart
+
+The README chart is `docs/emulator-performance.svg`, drawn from the ratings in `docs/performance_chart.py`. When hardware results contradict a rating (or a new core changes things), edit `RATINGS` there, run `python3 docs/performance_chart.py`, keep the README table in step, and commit both files.
+
 ## 6.7 ROM catalog
 
 `data/roms.list` only holds names, file patterns and where the community keeps the files. Once a year, check the links in the last field still lead somewhere, and add any new OUYA ROM people report working.
@@ -127,10 +131,11 @@ Run these in order on a box you don't mind reflashing, and note the results in `
 11. `lsusb` in Android and in fastboot mode: confirm the vendor IDs in the README's udev rule (`2836` and `0955`).
 12. `certs update`, reboot, open a Let's Encrypt site in an app that uses the system store; `certs status` shows ISRG Root X1.
 13. `library setup` on a FAT32 USB drive: note whether adb can write to it or LibreOuya falls back to root copies, and the drive's mount point and filesystem name in `mount`. Update `storage_parse_mounts` if it is missed.
-14. `retroarch`, open it once, `library configure`, `cores`, `library sync`, `library playlists`: games launch from the playlists with the right core. Note where `retroarch.cfg` lives on this firmware and whether `/data/data/com.retroarch` is the app's data folder.
-15. `console on`, reboot: RetroArch opens by itself.
-16. `linux setup`, `linux enter` (`cat /etc/alpine-release`, `apk add htop`), `linux ssh on` and log in from the PC, reboot with init.d on and log in again, `linux busybox` then `swap on`, `linux remove` and check `/sdcard` is untouched.
-17. On a ROM (Lineage 11): `rom --from` with the zips, then `status` shows LineageOS and API 19, and a bundle picks newer builds.
+14. Format a USB stick the way the README says and confirm the OUYA mounts it; try an NTFS and an exFAT stick too and note in the README whether either mounts.
+15. `retroarch`, open it once, `library configure`, `cores`, `library sync`, `library playlists`: games launch from the playlists with the right core. Note where `retroarch.cfg` lives on this firmware and whether `/data/data/com.retroarch` is the app's data folder.
+16. `console on`, reboot: RetroArch opens by itself.
+17. `linux setup`, `linux enter` (`cat /etc/alpine-release`, `apk add htop`), `linux ssh on` and log in from the PC, reboot with init.d on and log in again, `linux busybox` then `swap on`, `linux remove` and check `/sdcard` is untouched.
+18. On a ROM (Lineage 11): `rom --from` with the zips, then `status` shows LineageOS and API 19, and a bundle picks newer builds.
 
 ## 10. Release
 
