@@ -1,5 +1,13 @@
 # Changes
 
+2026.11.30 - Documentation
+
+* New `New_Ouya_Setup.md`: a step-by-step guide from a new or freshly reset OUYA to playing games from a USB drive, with every command, what it does, the questions LibreOuya asks and what to answer, how to find device names, mount points, serials and IP addresses, and troubleshooting
+* Package lines for Debian/Ubuntu, Fedora, Arch, openSUSE and Gentoo, and a udev rule for systems without systemd-logind or elogind
+* README links to the guide
+
+Reasons for changes: the README explains what LibreOuya does; people setting up their first OUYA also need the exact order, every command, and what each question means.
+
 2026.11.29 - Feature expansion: games, certificates, Alpine Linux, ROM catalog
 
 * New game library: `library setup` picks internal storage or a USB drive and makes a folder per system plus `bios`; the choice is saved on the OUYA so every step finds it; copies go through root when adb cannot write to the drive

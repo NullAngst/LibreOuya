@@ -9,6 +9,8 @@ Two ways to run it, same options in both:
 
 Every step asks before it does anything. Steps that can brick the box sit behind a typed `RISKY` or `DANGEROUS`. Nothing runs on its own.
 
+New to this, or setting up an OUYA for the first time? [New_Ouya_Setup.md](New_Ouya_Setup.md) walks through every step from a sealed box to playing games, with every command explained.
+
 ## What it does
 
 | Tier | What | Default |
