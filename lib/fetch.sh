@@ -194,10 +194,15 @@ fdroid_pick() {
 fdroid_get() {
 	local pkg=$1 which line name sha size ver
 	need_cmds jq
+	# On a custom ROM the OUYA runs a newer Android, so newer builds fit.
+	case ${LO_SDK:-} in
+	'' | *[!0-9]*) ;;
+	*) LO_FDROID_SDK=$LO_SDK ;;
+	esac
 	for which in repo archive; do
 		fdroid_index "$which" || continue
 		line=$(fdroid_pick "$pkg" "$LO_FD_INDEX")
-		[ -n "$line" ] || { say "  $pkg: nothing for Android 4.1 in F-Droid $which"; continue; }
+		[ -n "$line" ] || { say "  $pkg: nothing for API $LO_FDROID_SDK and 32-bit ARM in F-Droid $which"; continue; }
 		IFS=$'\t' read -r name sha size ver <<<"$line"
 		name=${name#/}
 		say "  $pkg $ver ($size bytes) from F-Droid $which"

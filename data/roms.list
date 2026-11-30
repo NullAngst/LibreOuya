@@ -1,0 +1,17 @@
+# Custom ROMs known to boot on the OUYA. Fields split by |
+#
+#  1 id       short name for ./LibreOuya.sh rom --from DIR
+#  2 name
+#  3 android  Android version
+#  4 api      API level the ROM reports (LibreOuya picks apps for it)
+#  5 method   cwm: zips sideloaded through CWM in order
+#             manual: LibreOuya boots recovery for you, the rest is by hand
+#  6 steps    for cwm: file patterns in install order, comma split; a step
+#             with ; has alternatives, a step ending in ? is optional
+#  7 notes
+#  8 where    where the community keeps the files (LibreOuya downloads none)
+#
+lineage11|LineageOS 11 / CyanogenMod 11 (milaq)|4.4.4|19|cwm|recovery-clockwork-6.0.4.8-ouya*.zip,ouyabootmenu*.zip,lineage-11-*ouya*.zip;cm-11-*ouya*.zip,ouya-keylayouts*.zip?|The best supported OUYA ROM. The bundled CWM 6.0.3.2 is too old for the bootmenu, so the first zip upgrades recovery to CWM 6.0.4.8 and CWM restarts before the rest. Skip gapps; F-Droid apps work without them|milaq's OUYA bootmenu and ROM threads on XDA (forum.xda-developers.com/t/2692836), mirrored in the s-config.com OUYA guides
+cm12|CyanogenMod 12 (unofficial)|5.0|21|cwm|recovery-clockwork-6.0.4.8-ouya*.zip,ouyabootmenu*.zip,cm-12-*ouya*.zip|Less tested than Lineage 11. Same recovery and bootmenu route; follow the ROM's own notes where they differ|AndroidFileHost (cm-12-20150322-UNOFFICIAL-ouya_1_1.zip)
+i12bretro-lineage|i12bretro LineageOS image|7.1|25|manual|-|A CWM backup restored from a FAT32 USB stick, not a zip install. Use ./LibreOuya.sh recovery boot to get into CWM without the Windows script, then backup and restore > restore from the USB stick|i12bretro.github.io (Install LineageOS on Ouya)
+android7|i12bretro Android 7.1|7.1|25|manual|-|Needs a modified TWRP that swaps the cache and system partitions. Highest brick risk of the lot; keep a backup of every partition first (./LibreOuya.sh backup)|i12bretro.github.io/tutorials/0075.html

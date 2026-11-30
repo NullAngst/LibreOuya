@@ -45,6 +45,14 @@ LO_VERSION='test'
 . "$T_ROOT/lib/net.sh"
 # shellcheck source=lib/dns.sh
 . "$T_ROOT/lib/dns.sh"
+# shellcheck source=lib/library.sh
+. "$T_ROOT/lib/library.sh"
+# shellcheck source=lib/certs.sh
+. "$T_ROOT/lib/certs.sh"
+# shellcheck source=lib/linux.sh
+. "$T_ROOT/lib/linux.sh"
+# shellcheck source=lib/risky.sh
+. "$T_ROOT/lib/risky.sh"
 lo_init_colors
 lo_init_paths
 
@@ -99,6 +107,109 @@ check "hosts: replaces old OUYA lines, keeps others" "$want" "$got"
 got=$(printf '' | hosts_build "" 1.2.3.4)
 check "hosts: empty file gets localhost" "127.0.0.1 localhost" "$got"
 
+# ---- systems table
+check "systems: every line has 9 fields" "" "$(awk -F '|' '/^[a-z0-9]/ && NF != 9 { print $1 }' "$T_ROOT/data/systems.list")"
+check "systems: ids are unique" "" "$(sys_ids | sort | uniq -d)"
+check "systems: alias Genesis" megadrive "$(sys_from_name Genesis)"
+check "systems: alias PS1" psx "$(sys_from_name PS1)"
+check "systems: alias with spaces" gba "$(sys_from_name 'Game Boy Advance')"
+check "systems: id as-is" snes "$(sys_from_name snes)"
+check "systems: unknown folder" "" "$(sys_from_name 'my stuff')"
+sys_get psx
+check "systems: psx default core" pcsx_rearmed "${S_CORES%%,*}"
+r=0; ext_ok "Game (USA).CUE" "$S_EXTS" || r=1; check "ext_ok: case-insensitive" 0 "$r"
+r=0; ext_ok "Game (USA).bin" "$S_EXTS" || r=1; check "ext_ok: bin is not a psx entry point" 1 "$r"
+r=0; ext_ok "README" "$S_EXTS" || r=1; check "ext_ok: no extension" 1 "$r"
+got=$(bios_table | awk -F '\t' '$1 == "7800 BIOS (U).rom" { print $2 }')
+check "bios_table: names with spaces" 0763f1ffb006ddbe32e52d497ee848ae "$got"
+got=$(bios_table | awk -F '\t' '$1 == "neogeo.zip" { print $2 }')
+check "bios_table: any-copy entry" "-" "$got"
+check "bios_table: md5s are 32 hex or -" "" "$(bios_table | awk -F '\t' '$2 != "-" && $2 !~ /^[0-9a-f]{32}$/ { print $1 }')"
+
+# ---- device output parsers
+m=$(printf 'rootfs / rootfs ro 0 0\r\n/dev/fuse /mnt/sdcard fuse rw 0 0\r\n/dev/block/vold/8:1 /mnt/usbdrive vfat rw 0 0\r\n/dev/block/vold/8:2 /mnt/usbdrive vfat rw 0 0\r\n/dev/block/vold/179:1 /storage/usbdisk ntfs rw 0 0\r\ntmpfs /mnt/asec tmpfs rw 0 0\r\n')
+check "mounts: USB drives only, once each" $'/mnt/usbdrive vfat\n/storage/usbdisk ntfs' "$(printf '%s\n' "$m" | storage_parse_mounts)"
+check "df: toolbox units" 29850022707 "$(printf 'Filesystem Size Used Free Blksize\r\n/mnt/usbdrive 29.8G 2.0G 27.8G 32768\r\n' | df_free_bytes)"
+check "df: megabytes" 851443712 "$(printf 'Filesystem Size Used Free Blksize\n/data 5.4G 4.6G 812.0M 4096\n' | df_free_bytes)"
+l=$(printf -- '-rw-rw-r-- root     sdcard_rw   123456 2013-06-25 12:00 Super Game (USA).sfc\r\ndrwxrwxr-x root     sdcard_rw          2013-06-25 12:01 Doom\r\n')
+check "ls -l: sizes and names with spaces" $'123456\tSuper Game (USA).sfc\n-\tDoom' "$(printf '%s\n' "$l" | ls_l_parse)"
+
+# ---- config editing
+c=$T_TMP/ra.cfg
+printf 'video_driver = "gl"\nsystem_directory = "default"\nsystem_directory = "dupe"\n' >"$c"
+cfg_set "$c" system_directory /mnt/usbdrive/Games/bios
+cfg_set "$c" rgui_browser_directory /mnt/usbdrive/Games
+check "cfg_set: replaces, drops duplicates, appends" $'video_driver = "gl"\nsystem_directory = "/mnt/usbdrive/Games/bios"\nrgui_browser_directory = "/mnt/usbdrive/Games"' "$(cat "$c")"
+check "cfg_get" /mnt/usbdrive/Games "$(cfg_get "$c" rgui_browser_directory)"
+i=$T_TMP/ppsspp.ini
+printf '[General]\nFirstRun = False\nCurrentDirectory = /sdcard/\n[Graphics]\nCurrentDirectory = x\n' >"$i"
+ini_set "$i" General CurrentDirectory /mnt/usbdrive/Games/psp
+check "ini_set: only in its section" $'[General]\nFirstRun = False\nCurrentDirectory = /mnt/usbdrive/Games/psp\n[Graphics]\nCurrentDirectory = x' "$(cat "$i")"
+printf '[Graphics]\nX = 1\n' >"$i"
+ini_set "$i" General CurrentDirectory /a
+check "ini_set: adds a missing section" $'[Graphics]\nX = 1\n[General]\nCurrentDirectory = /a' "$(cat "$i")"
+
+# ---- playlists
+LO_LIB_ROOT=/mnt/usbdrive/Games
+pl=$(printf 'B Game.sfc\r\na game.SMC\r\nnotes.txt\r\nnoext\r\n' | lpl_build snes /data/data/com.retroarch/cores/snes9x2010_libretro_android.so "SNES (snes9x2010)")
+check "playlist: only game files, sorted" '["/mnt/usbdrive/Games/snes/a game.SMC","/mnt/usbdrive/Games/snes/B Game.sfc"]' "$(printf '%s' "$pl" | jq -c '[.items[].path]')"
+check "playlist: label without extension" "a game" "$(printf '%s' "$pl" | jq -r '.items[0].label')"
+check "playlist: db name matches thumbnails" "Nintendo - Super Nintendo Entertainment System.lpl" "$(printf '%s' "$pl" | jq -r '.items[0].db_name')"
+check "playlist: default core" /data/data/com.retroarch/cores/snes9x2010_libretro_android.so "$(printf '%s' "$pl" | jq -r '.default_core_path')"
+LO_LIB_ROOT=''
+
+# ---- Alpine release picker
+y=$(printf -- '---\n-\n  title: "Standard"\n  flavor: alpine-standard\n  file: alpine-standard-3.22.2-armv7.iso\n  sha256: aaa\n-\n  title: "Mini root filesystem"\n  flavor: alpine-minirootfs\n  file: alpine-minirootfs-3.22.2-armv7.tar.gz\n  sha256: bbb\n-\n  flavor: alpine-uboot\n  file: x\n  sha256: ccc\n')
+check "alpine: picks the minirootfs" "alpine-minirootfs-3.22.2-armv7.tar.gz bbb" "$(printf '%s\n' "$y" | alpine_pick)"
+y=$(printf -- '-\n  flavor: alpine-minirootfs\n  file: last.tar.gz\n  sha256: zzz\n')
+check "alpine: entry at the end" "last.tar.gz zzz" "$(printf '%s\n' "$y" | alpine_pick)"
+
+# ---- Alpine folder safety
+for v in /data/local/libreouya/linux/rootfs /mnt/usbdrive/alpine/rootfs; do
+	r=0; linux_path_ok "$v" || r=1; check "linux path ok: $v" 0 "$r"
+done
+for v in /mnt/usbdrive /mnt/usbdrive/ /data relative/a/b /mnt/usbdrive/../x/y '/a b/c/d'; do
+	r=0; linux_path_ok "$v" || r=1; check "linux path refused: $v" 1 "$r"
+done
+
+# ---- ROM catalog
+check "roms: every line has 8 fields" "" "$(awk -F '|' '/^[a-z0-9]/ && NF != 8 { print $1 }' "$T_ROOT/data/roms.list")"
+rd=$T_TMP/roms
+mkdir -p "$rd"
+: >"$rd/lineage-11-20190501-NIGHTLY-MLQ-ouya.zip"
+: >"$rd/ouyabootmenu-mlq-v2.0.4.zip"
+: >"$rd/recovery-clockwork-6.0.4.8-ouya.zip"
+: >"$rd/gapps-kk-20140105.zip"
+got=$(rom_match "$rd" lineage11 | while IFS= read -r f; do basename -- "$f"; done)
+check "roms: order, optional step skipped" $'recovery-clockwork-6.0.4.8-ouya.zip\nouyabootmenu-mlq-v2.0.4.zip\nlineage-11-20190501-NIGHTLY-MLQ-ouya.zip' "$got"
+: >"$rd/ouya-keylayouts.zip"
+check "roms: optional step used when present" ouya-keylayouts.zip "$(rom_match "$rd" lineage11 | tail -n 1 | xargs basename)"
+rm -f -- "$rd/ouyabootmenu-mlq-v2.0.4.zip"
+r=0; (rom_match "$rd" lineage11 >/dev/null 2>&1) || r=1
+check "roms: missing required zip fails" 1 "$r"
+r=0; is_recovery_zip "$rd/recovery-clockwork-6.0.4.8-ouya.zip" || r=1; check "roms: recovery zip spotted" 0 "$r"
+r=0; is_recovery_zip "$rd/ouya-keylayouts.zip" || r=1; check "roms: keylayouts are not a recovery" 1 "$r"
+
+# ---- CA certificate planning (needs openssl)
+if command -v openssl >/dev/null 2>&1; then
+	cd_=$T_TMP/ca
+	mkdir -p "$cd_/dev" "$cd_/split" "$cd_/new"
+	for n in one two three; do
+		openssl req -x509 -newkey rsa:2048 -nodes -keyout /dev/null -subj "/CN=LibreOuya test $n" -days 2 -out "$cd_/$n.pem" 2>/dev/null
+	done
+	cp "$cd_/one.pem" "$cd_/dev/$(openssl x509 -in "$cd_/one.pem" -noout -subject_hash_old).0"
+	cat "$cd_/one.pem" "$cd_/two.pem" "$cd_/three.pem" >"$cd_/bundle.pem"
+	certs_split "$cd_/bundle.pem" "$cd_/split"
+	check "certs: split" 3 "$(find "$cd_/split" -type f | wc -l | tr -d ' ')"
+	plan=$(certs_plan "$cd_/dev" "$cd_/split" "$cd_/new")
+	check "certs: only missing roots planned" 2 "$(printf '%s\n' "$plan" | grep -c .)"
+	h=$(openssl x509 -in "$cd_/two.pem" -noout -subject_hash_old)
+	r=0; [ -f "$cd_/new/$h.0" ] || r=1; check "certs: Android file name" 0 "$r"
+	check "certs: file is the same cert" "$(cert_fp "$cd_/two.pem")" "$(cert_fp "$cd_/new/$h.0")"
+else
+	printf 'skip certs tests (openssl not installed)\n'
+fi
+
 # ---- fake device: status and fail-closed prompts
 # Web uploads drop the exec bit, so set it here instead of trusting git.
 chmod +x "$T_ROOT"/tests/fakebin/*
@@ -116,6 +227,35 @@ check "root without a terminal changes nothing" 0 "$r"
 out=$(bash "$T_ROOT/LibreOuya.sh" -n recovery boot </dev/null 2>&1) || true
 case $out in *'RISKY'*) r=0 ;; *) r=1 ;; esac
 check "RISKY gate shown and refused without a terminal" 0 "$r"
+
+out=$(bash "$T_ROOT/LibreOuya.sh" status </dev/null 2>&1) || true
+case $out in *'System: stock OUYA firmware 1.2.1427'*) r=0 ;; *) r=1 ;; esac
+check "status names stock firmware" 0 "$r"
+out=$(FAKE_ROM=cm11 bash "$T_ROOT/LibreOuya.sh" status </dev/null 2>&1) || true
+case $out in *'System: CyanogenMod 11-20190501-NIGHTLY-ouya'*) r=0 ;; *) r=1 ;; esac
+check "status spots CyanogenMod" 0 "$r"
+out=$(FAKE_ROM=cm11 bash "$T_ROOT/LibreOuya.sh" firmware </dev/null 2>&1) || true
+case $out in *'firmware updates do not apply'*) r=0 ;; *) r=1 ;; esac
+check "firmware leaves a custom ROM alone" 0 "$r"
+: >"$FAKE_ADB_LOG"
+FAKE_ROM=cm11 bash "$T_ROOT/LibreOuya.sh" root </dev/null >/dev/null 2>&1 || true
+if grep -q 'su.new' "$FAKE_ADB_LOG"; then r=1; else r=0; fi
+check "root keeps a custom ROM's su without a yes" 0 "$r"
+out=$(FAKE_RA=1 FAKE_LIB=1 bash "$T_ROOT/LibreOuya.sh" library status </dev/null 2>&1) || true
+case $out in *'Game library: /mnt/usbdrive/Games'*'27.8 GB'*) r=0 ;; *) r=1 ;; esac
+check "library status reads the saved library" 0 "$r"
+: >"$FAKE_ADB_LOG"
+out=$(bash "$T_ROOT/LibreOuya.sh" library status </dev/null 2>&1) || true
+case $out in *'no game library'*) r=0 ;; *) r=1 ;; esac
+check "library status without a library asks, no terminal means no" 0 "$r"
+if grep -q 'push' "$FAKE_ADB_LOG"; then r=1; else r=0; fi
+check "no library, no terminal: nothing pushed" 0 "$r"
+out=$(bash "$T_ROOT/LibreOuya.sh" cores </dev/null 2>&1) || true
+case $out in *'RetroArch is not installed'*) r=0 ;; *) r=1 ;; esac
+check "cores need RetroArch" 0 "$r"
+out=$(bash "$T_ROOT/LibreOuya.sh" roms </dev/null 2>&1) || true
+case $out in *'rom --from'*'LineageOS 11'*'ouyabootmenu*.zip, then'*) r=0 ;; *) r=1 ;; esac
+check "roms lists the catalog" 0 "$r"
 
 # ---- device library under mksh (the OUYA's shell), with /system faked
 if command -v mksh >/dev/null 2>&1; then
@@ -142,6 +282,35 @@ if command -v mksh >/dev/null 2>&1; then
 	out=$(run_dev "lo_restore newfile '$D/sys/newfile' 0644 0.0 orig")
 	if [ -e "$D/sys/newfile" ]; then r=1; else r=0; fi
 	check "mksh lo_restore removes a file that did not exist before" 0 "$r"
+	# lo_add_files / lo_remove_added
+	mkdir -p "$D/stage" "$D/certs"
+	printf 'existing\n' >"$D/certs/aaaa.0"
+	printf 'one\n' >"$D/stage/bbbb.0"
+	printf 'two\n' >"$D/stage/cccc.0"
+	printf 'other\n' >"$D/stage/aaaa.0"
+	(cd "$D/stage" && for f in bbbb.0 cccc.0 aaaa.0; do printf '%s %s\n' "$f" "$(md5_of "$f")"; done) >"$D/stage/md5list"
+	run_dev_root() {
+		mksh -c ". '$T_ROOT/device/lib.sh'; LO_SD='$D/sd'; LO_BK='$D/sd/backup'; LO_ST='$D/sd/state'; lo_rw() { LO_RW=1; }; lo_ro() { LO_RW=0; }; chown() { :; }; $1; lo_ok" 2>&1 || true
+	}
+	out=$(run_dev_root "lo_add_files '$D/stage' '$D/certs' cacerts")
+	case $out in *'added 2 files'*LO_OK*) r=0 ;; *) r=1 ;; esac
+	check "mksh lo_add_files adds new files only" 0 "$r"
+	check "mksh lo_add_files leaves existing files" existing "$(cat "$D/certs/aaaa.0")"
+	out=$(run_dev_root "lo_remove_added '$D/certs' cacerts")
+	check "mksh lo_remove_added takes exactly those out" aaaa.0 "$(ls "$D/certs")"
+	printf 'tampered\n' >"$D/stage/bbbb.0"
+	out=$(run_dev_root "lo_add_files '$D/stage' '$D/certs' cacerts")
+	case $out in *'LO_FAIL: staged bbbb.0'*) r=0 ;; *) r=1 ;; esac
+	check "mksh lo_add_files refuses a bad md5 before writing" 0 "$r"
+	check "mksh lo_add_files wrote nothing on failure" aaaa.0 "$(ls "$D/certs")"
+	# lo_app_put into a fake app data folder
+	mkdir -p "$D/app/com.retroarch"
+	printf 'core\n' >"$D/stage/x.so"
+	out=$(run_dev_root "lo_app_dir '$D/app/com.retroarch' cores; lo_app_put '$D/stage/x.so' '$D/app/com.retroarch' cores/x.so $(md5_of "$D/stage/x.so") 0755")
+	case $out in *LO_OK*) r=0 ;; *) r=1 ;; esac
+	check "mksh lo_app_put installs a core" 0 "$r"
+	check "mksh lo_app_put content" core "$(cat "$D/app/com.retroarch/cores/x.so")"
+	check "mksh lo_owner_of reads ls with a link count" "$(id -un).$(id -gn)" "$(mksh -c ". '$T_ROOT/device/lib.sh'; lo_owner_of '$D/app/com.retroarch'")"
 else
 	printf 'skip mksh device tests (mksh not installed)\n'
 fi

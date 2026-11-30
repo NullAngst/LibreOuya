@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-LO_VERSION=1.1.0
+LO_VERSION=1.2.0
 LO_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 LO_DRY=0
 LO_ANY_DEVICE=0
@@ -40,6 +40,14 @@ fi
 . "$LO_ROOT/lib/dns.sh"
 # shellcheck source=lib/risky.sh
 . "$LO_ROOT/lib/risky.sh"
+# shellcheck source=lib/library.sh
+. "$LO_ROOT/lib/library.sh"
+# shellcheck source=lib/emu.sh
+. "$LO_ROOT/lib/emu.sh"
+# shellcheck source=lib/certs.sh
+. "$LO_ROOT/lib/certs.sh"
+# shellcheck source=lib/linux.sh
+. "$LO_ROOT/lib/linux.sh"
 # shellcheck source=lib/menu.sh
 . "$LO_ROOT/lib/menu.sh"
 
@@ -73,9 +81,28 @@ Core:
   root | unroot         swap su for a Superuser build, or put the original back
   install APK|DIR ...   install APKs
   bundle [NAME]         install a curated set from F-Droid (no name: list them)
+  certs status|update|restore
+                        add the root certificates Android 4.1 lacks (Let's Encrypt)
+
+Games and emulators:
+  emulation             guided: library, RetroArch, cores, emulators, games, playlists
+  library setup         pick internal storage or a USB drive, make a folder per system
+  library status        what is in the library
+  library sync DIR [SYSTEM]
+                        copy games from this PC, only what is new or changed
+  library bios DIR      check BIOS files against known md5s and copy them
+  library configure     point RetroArch and PPSSPP at the library
+  library playlists     RetroArch playlists for every system with games
+  library systems       the systems LibreOuya knows and their cores
   retroarch             install RetroArch
-  push-roms DIR SYSTEM  copy your games to /sdcard/RetroArch/roms/SYSTEM
-  push-bios DIR         copy BIOS files to /sdcard/RetroArch/system
+  cores [SYSTEM...]     install RetroArch cores for armeabi-v7a (needs root)
+  emulators             standalone emulators (PPSSPP, Mupen64Plus AE, your own APKs)
+  saves backup|restore  RetroArch and PPSSPP saves to and from this PC
+  console on|off        open RetroArch at every boot (needs init.d)
+  push-roms DIR SYSTEM  same as library sync DIR SYSTEM
+  push-bios DIR         same as library bios DIR
+
+Tweaks:
   netadb on|off         permanent network adb
   initd on|off          boot-time script support
   swap on|off           swap file on a USB stick (needs BusyBox on the OUYA)
@@ -90,10 +117,13 @@ Optional:
   store on|off          community store (ouya.cweiske.de, louyapi or your own)
   dns setup|update|start|stop|restart|status|test|remove
                         LAN DNS blocker on the OUYA's built-in dnsmasq
+  linux setup|enter|run CMD|ssh on|off|busybox|status|remove
+                        Alpine Linux in a chroot next to Android, SSH from the PC
 
 RISKY (typed confirmation):
   recovery boot|flash|restore [IMG]   custom recovery (CWM 6.0.3.2 bundled)
-  rom ZIP [ZIP...]                    sideload ROM zips through CWM
+  roms                                known OUYA ROMs and what each needs
+  rom ZIP [ZIP...] | rom --from DIR   sideload ROM zips through CWM
 
 DANGEROUS (typed confirmation):
   pmos-boot BOOT.IMG    fastboot boot a postmarketOS image (nothing written)
@@ -107,14 +137,16 @@ cmd_doctor() {
 	local c
 	heading "This PC"
 	say "bash $BASH_VERSION"
-	for c in adb fastboot curl jq unzip awk sed grep sort mktemp; do
+	for c in adb fastboot curl jq unzip tar openssl awk sed grep sort mktemp; do
 		if command -v "$c" >/dev/null 2>&1; then
 			ok "$c: $(command -v "$c")"
 		else
 			case $c in
 			adb | fastboot) warn "$c: missing (package manager, or ./LibreOuya.sh get-platform-tools)" ;;
-			jq) warn "jq: missing (needed for bundles and the F-Droid RetroArch build)" ;;
-			unzip) warn "unzip: missing (only needed for get-platform-tools)" ;;
+			jq) warn "jq: missing (needed for bundles, playlists and the F-Droid RetroArch build)" ;;
+			unzip) warn "unzip: missing (needed for cores and get-platform-tools)" ;;
+			tar) warn "tar: missing (needed for linux setup)" ;;
+			openssl) warn "openssl: missing (needed for certs update)" ;;
 			*) err "$c: missing" ;;
 			esac
 		fi
@@ -152,17 +184,21 @@ cmd_setup() {
 	if ask "Step 1: check the firmware version?"; then cmd_firmware || true; fi
 	if ask "Step 2: get past the setup wizard's network check (only matters on a fresh box)?"; then cmd_oobe || true; fi
 	if ask "Step 3: root (Superuser su + manager app)?"; then cmd_root || true; fi
-	if ask "Step 4: install RetroArch?"; then cmd_retroarch || true; fi
-	if ask "Step 5: install app bundles (file manager, launcher, browser, media, games)?"; then
+	if ask "Step 4: update the root certificates so apps can reach Let's Encrypt sites?"; then cmd_certs update || true; fi
+	if ask "Step 5: boot-time scripts (init.d), used by console mode, DNS and SSH at boot?"; then cmd_initd on || true; fi
+	if ask "Step 6: games: library, RetroArch, cores, emulators, your games, playlists?"; then cmd_emulation || true; fi
+	if ask "Step 7: install app bundles (file manager, launcher, browser, media, games, tools)?"; then
 		local b
 		for b in "$LO_ROOT"/bundles/*.list; do
 			b=$(basename -- "$b" .list)
+			[ "$b" = emulators ] && continue
 			if ask "  Bundle '$b'?"; then cmd_bundle "$b" || true; fi
 		done
 	fi
-	if ask "Step 6: permanent network adb?"; then cmd_netadb on || true; fi
-	if ask "Step 7 (optional): community store?"; then cmd_store on || true; fi
-	if ask "Step 8: back up device info and boot/recovery images to this PC?"; then cmd_backup || true; fi
+	if ask "Step 8: permanent network adb?"; then cmd_netadb on || true; fi
+	if ask "Step 9 (optional): community store?"; then cmd_store on || true; fi
+	if ask "Step 10 (optional): Alpine Linux next to Android?"; then cmd_linux setup || true; fi
+	if ask "Step 11: back up device info and boot/recovery images to this PC?"; then cmd_backup || true; fi
 	ok "Guided setup finished. Run ./LibreOuya.sh status any time."
 }
 
@@ -188,6 +224,14 @@ dispatch() {
 	retroarch) cmd_retroarch ;;
 	push-roms) cmd_push_roms "$@" ;;
 	push-bios) cmd_push_bios "$@" ;;
+	library) cmd_library "$@" ;;
+	cores) cmd_cores "$@" ;;
+	emulators) cmd_emulators ;;
+	emulation) cmd_emulation ;;
+	saves) cmd_saves "$@" ;;
+	console) cmd_console "$@" ;;
+	certs) cmd_certs "$@" ;;
+	linux) cmd_linux "$@" ;;
 	netadb) cmd_netadb "$@" ;;
 	initd) cmd_initd "$@" ;;
 	swap) cmd_swap "$@" ;;
@@ -201,6 +245,7 @@ dispatch() {
 	dns) cmd_dns "$@" ;;
 	recovery) cmd_recovery "$@" ;;
 	rom) cmd_rom "$@" ;;
+	roms) cmd_roms ;;
 	pmos-boot) cmd_pmos_boot "$@" ;;
 	uboot) cmd_uboot ;;
 	*) err "unknown command: $cmd"; usage >&2; return 1 ;;

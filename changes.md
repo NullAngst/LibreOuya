@@ -1,5 +1,31 @@
 # Changes
 
+2026.11.29 - Feature expansion: games, certificates, Alpine Linux, ROM catalog
+
+* New game library: `library setup` picks internal storage or a USB drive and makes a folder per system plus `bios`; the choice is saved on the OUYA so every step finds it; copies go through root when adb cannot write to the drive
+* `library sync` copies games from the PC, only what is new or changed, matches folder names loosely (Genesis, md, megadrive) and asks about unknown folders and odd extensions
+* `library bios` checks BIOS files against the libretro md5s, copies them and warns about systems missing a required BIOS
+* `library configure` points RetroArch (rom browser, BIOS, saves, states, playlists, thumbnails) and PPSSPP at the library, with an optional Tegra 3 performance preset and menu style choice; the settings file is backed up first
+* `library playlists` builds RetroArch playlists named after libretro's databases, each with its system's recommended core as the default
+* `library systems` and `data/systems.list`: 27 systems with folders, extensions, cores, BIOS md5s and aliases in one editable table
+* `cores` installs RetroArch cores for armeabi-v7a from libretro's buildbot into the app's core folder through root, with fallbacks per system and the core info files; cached for 30 days, no pinned versions
+* `emulators` installs PPSSPP and Mupen64Plus AE from F-Droid (new `emulators` bundle) and takes your own ScummVM or DraStic APKs
+* `emulation`: guided path through library, RetroArch, configure, cores, emulators, games, BIOS, playlists and console mode
+* `saves backup|restore` for RetroArch and PPSSPP saves and states
+* `console on|off`: RetroArch opens at every boot through init.d
+* `certs status|update|restore`: adds the root certificates Android 4.1 lacks (ISRG Root X1 and the rest of Mozilla's bundle) to the system store, verified, add-only, with exact undo
+* Optional Alpine Linux: `linux setup` unpacks the latest armv7 minirootfs using Alpine's own musl loader and BusyBox, so stock Android needs nothing extra; `linux enter`, `linux run`, `linux ssh on|off` (dropbear, key-only, optional start at boot), `linux busybox`, `linux status`, `linux remove` that refuses to delete while anything is mounted inside
+* `swap` now finds the static BusyBox from `linux busybox` when Android has none
+* ROM catalog in `data/roms.list` and `roms`; `rom --from DIR` picks a ROM's zips and their order, and `rom` stops after a recovery zip so CWM can restart into the new recovery, which Lineage 11's bootmenu needs
+* LibreOuya now knows when the OUYA runs a custom ROM: `status` shows it, `firmware`, `oobe` and `store` say they do not apply, `root` leaves the ROM's su alone unless you insist, and F-Droid picks use the ROM's Android version instead of API 16
+* New `tools` bundle: Terminal Emulator and primitive ftpd
+* Removed the stale `libreouya` script, a 1.0.0 copy of `LibreOuya.sh`
+* `push-roms` and `push-bios` now go through the library
+* Dry run shows every adb command the new steps would run
+* Tests: systems and ROM tables, folder aliases, mount, df and ls parsers, config and ini editing, playlist output, Alpine release parsing, ROM file matching, certificate planning with generated certs, custom ROM detection through the fake adb, the new device library functions under mksh; the menu walk-through reads positions from `lib/menu.sh`
+
+Reasons for changes: the goal is one tool that makes an OUYA worth owning in 2026. That means games set up properly from the PC instead of by hand on the TV, a working web stack again, Linux for anything Android cannot do, and custom ROMs without guessing which zip goes first.
+
 2026.11.18 - UX overhaul
 
 * `libreouya` is now `LibreOuya.sh`, which shows a numbered list of every option, grouped by section, when run with no arguments

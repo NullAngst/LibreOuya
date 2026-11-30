@@ -29,7 +29,10 @@ cmd_status() {
 	heading "OUYA status ($LO_SERIAL)"
 	if is_ouya; then ok "Model: $LO_MODEL ($LO_DEVICE)"; else warn "Model: $LO_MODEL ($LO_DEVICE), does not look like an OUYA"; fi
 	say "Build: $LO_BUILD, Android API $LO_SDK"
-	if [ -z "$LO_FW" ]; then
+	say "System: $LO_ROM"
+	if ! is_stock; then
+		:
+	elif [ -z "$LO_FW" ]; then
 		warn "Firmware: could not read a version. Check Manage > System on the OUYA."
 	elif [ "$LO_FW" = "$LO_FW_LATEST" ]; then
 		ok "Firmware: $LO_FW (latest)"
@@ -69,6 +72,11 @@ cmd_root() {
 	local cur choice id md5 out
 	need_ouya
 	heading "Root"
+	if ! is_stock; then
+		say "This OUYA runs $LO_ROM, which has its own root: Settings > Developer options > Root access"
+		say "(set it to 'Apps and ADB'). Replacing the ROM's su usually breaks that toggle."
+		ask "Replace the ROM's su anyway?" || return 0
+	fi
 	cur=$(su_md5)
 	say "Current su: $(su_kind "$cur")${cur:+ ($cur)}"
 	if ! detect_su; then

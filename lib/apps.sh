@@ -91,36 +91,17 @@ cmd_retroarch() {
 		;;
 	esac
 	install_apk "$LO_FETCHED" || return 1
-	if ask "Create /sdcard/RetroArch/roms and /sdcard/RetroArch/system for your games and BIOS files?"; then
-		act adb_dev shell mkdir -p /sdcard/RetroArch/roms /sdcard/RetroArch/system
-	fi
-	say "In RetroArch: Online Updater > Core Downloader for cores, then point the file browser"
-	say "start directory at /sdcard/RetroArch/roms and the System/BIOS directory at /sdcard/RetroArch/system."
+	LO_RA_PKG=''
+	say "Next: ./LibreOuya.sh library configure points it at your games and BIOS folder,"
+	say "./LibreOuya.sh cores installs cores, or ./LibreOuya.sh emulation walks through all of it."
 }
 
+# Kept for scripts written against 1.1: both now go through the game library.
 cmd_push_roms() {
-	local dir=${1:-} sys=${2:-} f
-	need_ouya
-	[ -d "$dir" ] && [ -n "$sys" ] || die "usage: LibreOuya.sh push-roms <local folder> <system name, e.g. psx>"
-	safe_value "$sys" || die "system name may only use letters, digits, . _ -"
-	ask "Copy everything in $dir to /sdcard/RetroArch/roms/$sys/ on the OUYA?" || return 0
-	act adb_dev shell mkdir -p "/sdcard/RetroArch/roms/$sys"
-	for f in "$dir"/*; do
-		[ -e "$f" ] || continue
-		act adb_dev push "$f" "/sdcard/RetroArch/roms/$sys/"
-	done
-	ok "Copied. Only push games you own."
+	[ -d "${1:-}" ] && [ -n "${2:-}" ] || die "usage: LibreOuya.sh push-roms <local folder> <system, e.g. psx>"
+	library_sync "$1" "$2"
 }
 
 cmd_push_bios() {
-	local dir=${1:-} f
-	need_ouya
-	[ -d "$dir" ] || die "usage: LibreOuya.sh push-bios <local folder>"
-	ask "Copy everything in $dir to /sdcard/RetroArch/system/ on the OUYA?" || return 0
-	act adb_dev shell mkdir -p /sdcard/RetroArch/system
-	for f in "$dir"/*; do
-		[ -e "$f" ] || continue
-		act adb_dev push "$f" /sdcard/RetroArch/system/
-	done
-	ok "Copied. Dump BIOS files from hardware you own."
+	library_bios "${1:-}"
 }

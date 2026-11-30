@@ -1,0 +1,6 @@
+# Standalone emulators from F-Droid (RetroArch is its own step)
+# Format: fdroid <package>[|<fallback package>...] <label>
+# The newest build for the OUYA's Android version and 32-bit ARM is used, so on
+# stock firmware PPSSPP lands on 1.19.x, the last release for Android 4.x.
+fdroid org.ppsspp.ppsspp PPSSPP (PSP; 2D and light 3D games)
+fdroid org.mupen64plusae.v3.alpha|paulscode.android.mupen64plusae Mupen64Plus AE (N64)

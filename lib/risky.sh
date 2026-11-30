@@ -104,11 +104,86 @@ cmd_recovery() {
 	esac
 }
 
-# Install one or more zips (bootmenu, ROM, gapps-free extras, keylayouts)
-# through CWM's sideload, in the order given.
+# ---- ROM catalog ---------------------------------------------------------------
+
+LO_ROMS_FILE=$LO_ROOT/data/roms.list
+
+cmd_roms() {
+	local id name and api method steps notes where
+	heading "Custom ROMs for the OUYA"
+	say "LibreOuya does not download ROMs: get them from the places below and check them there."
+	say "Install a cwm one with: ./LibreOuya.sh rom --from <folder with the zips> (it picks the order)."
+	while IFS='|' read -r id name and api method steps notes where; do
+		case $id in '' | '#'*) continue ;; esac
+		say ""
+		say "$name  [$id]"
+		say "  Android $and (API $api), install: $([ "$method" = cwm ] && printf 'zips through CWM, automated' || printf 'by hand, LibreOuya boots recovery')"
+		[ "$steps" = - ] || say "  Zips in order: $(printf '%s' "$steps" | sed 's/;/ or /g; s/?/ (optional)/g; s/,/, then /g')"
+		say "  $notes"
+		say "  Files: $where"
+	done <"$LO_ROMS_FILE"
+	say ""
+	say "Any ROM costs you the OUYA launcher and store. Apps that need Android 4.4 or 5.0 start working,"
+	say "and LibreOuya picks F-Droid builds for the ROM's Android version automatically."
+}
+
+# rom_match <dir> <id> : prints the zips for that ROM in install order.
+rom_match() {
+	local dir=$1 want=$2 id name and api method steps notes where step alt opt f found
+	while IFS='|' read -r id name and api method steps notes where; do
+		[ "$id" = "$want" ] || continue
+		[ "$method" = cwm ] || die "$name is installed by hand; see ./LibreOuya.sh roms"
+		for step in ${steps//,/ }; do
+			opt=0
+			case $step in *'?') opt=1; step=${step%'?'} ;; esac
+			found=''
+			for alt in ${step//;/ }; do
+				for f in "$dir"/$alt; do
+					[ -f "$f" ] && { found=$f; break 2; }
+				done
+			done
+			if [ -n "$found" ]; then
+				printf '%s\n' "$found"
+			elif [ "$opt" = 0 ]; then
+				err "no file matching ${step//;/ or } in $dir"
+				return 1
+			fi
+		done
+		return 0
+	done <"$LO_ROMS_FILE"
+	die "no ROM '$want' in the catalog (./LibreOuya.sh roms)"
+}
+
+rom_from_dir() {
+	local dir=$1 ids=() id name rest pick zips=() out
+	[ -d "$dir" ] || die "no folder: $dir"
+	while IFS='|' read -r id name rest; do
+		case $id in '' | '#'*) continue ;; esac
+		case $rest in *'|cwm|'*) ids+=("$id: $name") ;; esac
+	done <"$LO_ROMS_FILE"
+	pick=$(choose "Which ROM are the zips in $dir for?" "${ids[@]}") || return 0
+	out=$(rom_match "$dir" "${pick%%:*}") || return 1
+	[ -n "$out" ] || return 1
+	mapfile -t zips <<<"$out"
+	cmd_rom "${zips[@]}"
+}
+
+is_recovery_zip() {
+	case $(basename -- "$1" | tr '[:upper:]' '[:lower:]') in
+	*recovery*.zip | *cwm*.zip | *twrp*.zip) return 0 ;;
+	esac
+	return 1
+}
+
+# Install one or more zips (recovery, bootmenu, ROM, keylayouts) through CWM's
+# sideload, in the order given.
 cmd_rom() {
 	local z how
-	[ "$#" -gt 0 ] || die "usage: LibreOuya.sh rom <zip> [zip...]   (in install order, e.g. bootmenu then ROM)"
+	if [ "${1:-}" = --from ]; then
+		rom_from_dir "${2:-}"
+		return
+	fi
+	[ "$#" -gt 0 ] || die "usage: LibreOuya.sh rom <zip> [zip...] (install order), or rom --from <folder>"
 	for z in "$@"; do
 		[ -f "$z" ] || die "no file: $z"
 	done
@@ -158,7 +233,14 @@ cmd_rom() {
 		fi
 		ask "Send $(basename -- "$z")?" || return 0
 		act adb_auto sideload "$z" || { err "sideload of $z failed; read the TV before going on"; return 1; }
+		if is_recovery_zip "$z" && [ "$z" != "${*: -1}" ]; then
+			say "That zip replaced the recovery. Restart into the new one before the next zip:"
+			say "  In CWM: advanced > reboot recovery (or: go back > reboot recovery)."
+			pause "The new recovery is up" || return 0
+		fi
 	done
+	say "Needed after a ROM: ./LibreOuya.sh status shows the new Android version, and app installs pick"
+	say "builds for it. Root on CyanogenMod/LineageOS: Settings > Developer options > Root access."
 	say "All zips sent. In CWM: reboot system now. The first boot can take several minutes."
 	say "Back to stock: restore the CWM backup, or ./LibreOuya.sh recovery restore then ./LibreOuya.sh flash-stock."
 }

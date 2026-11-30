@@ -5,6 +5,11 @@ cmd_firmware() {
 	need_device
 	identify
 	heading "Firmware"
+	if ! is_stock; then
+		say "This OUYA runs $LO_ROM. OUYA firmware updates do not apply to it."
+		say "Back to stock: ./LibreOuya.sh recovery restore, then ./LibreOuya.sh flash-stock."
+		return 0
+	fi
 	if [ -z "$LO_FW" ]; then
 		warn "could not read the firmware version from build props (build: $LO_BUILD)"
 		say "Check Manage > System on the OUYA. If it is not $LO_FW_LATEST, run: ./LibreOuya.sh flash-stock"
@@ -35,7 +40,11 @@ cmd_flash_stock() {
 	if [ "$LO_STATE_NOW" = device ]; then
 		identify
 		is_ouya || [ "$LO_ANY_DEVICE" = 1 ] || die "$LO_SERIAL is not an OUYA ($LO_MODEL)"
-		say "Current firmware: ${LO_FW:-unknown}"
+		say "Current firmware: ${LO_FW:-unknown} ($LO_ROM)"
+		if ! is_stock; then
+			warn "the official update installs through the stock recovery's 'apply update from ADB'."
+			say "If CWM or TWRP replaced it, put the stock one back first: ./LibreOuya.sh recovery restore"
+		fi
 	fi
 	confirm_word FLASH "You need a USB keyboard plugged into the OUYA for the recovery menu.
 Installing over an older firmware keeps your data. The optional factory reset at the end

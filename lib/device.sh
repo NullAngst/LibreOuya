@@ -176,7 +176,7 @@ dpush() {
 
 # ---- identification ---------------------------------------------------------
 
-LO_MODEL='' LO_DEVICE='' LO_BUILD='' LO_FW=''
+LO_MODEL='' LO_DEVICE='' LO_BUILD='' LO_FW='' LO_SDK='' LO_ROM='' LO_ROM_KIND=''
 
 identify() {
 	LO_MODEL=$(getprop_dev ro.product.model)
@@ -184,6 +184,34 @@ identify() {
 	LO_BUILD=$(getprop_dev ro.build.display.id)
 	LO_SDK=$(getprop_dev ro.build.version.sdk)
 	LO_FW=$(firmware_version)
+	rom_detect
+}
+
+# rom_detect : LO_ROM_KIND stock or custom, LO_ROM a readable name.
+# Stock OUYA firmware is Android 4.1 (API 16) with OUYA's build numbers;
+# CyanogenMod, LineageOS and the AOSP ports all report something else.
+rom_detect() {
+	local v
+	v=$(getprop_dev ro.lineage.version)
+	if [ -n "$v" ]; then LO_ROM="LineageOS $v" LO_ROM_KIND=custom; return 0; fi
+	v=$(getprop_dev ro.cm.version)
+	if [ -n "$v" ]; then LO_ROM="CyanogenMod $v" LO_ROM_KIND=custom; return 0; fi
+	v=$(getprop_dev ro.modversion)
+	if [ -n "$v" ]; then LO_ROM="$v" LO_ROM_KIND=custom; return 0; fi
+	case $LO_SDK in
+	'' | 16)
+		LO_ROM="stock OUYA firmware${LO_FW:+ $LO_FW}"
+		LO_ROM_KIND=stock
+		;;
+	*)
+		LO_ROM="custom ROM (Android API $LO_SDK, build $LO_BUILD)"
+		LO_ROM_KIND=custom
+		;;
+	esac
+}
+
+is_stock() {
+	[ "$LO_ROM_KIND" != custom ]
 }
 
 is_ouya() {
@@ -401,7 +429,7 @@ install_apk() {
 	dsh "rm $LO_DEV_TMP/$name" >/dev/null || true
 	case $out in
 	*Success*) ok "Installed $name"; return 0 ;;
-	*INSTALL_FAILED_OLDER_SDK*) err "$name needs a newer Android than the OUYA's 4.1 (API 16)" ;;
+	*INSTALL_FAILED_OLDER_SDK*) err "$name needs a newer Android than this OUYA runs (API ${LO_SDK:-16})" ;;
 	*INSTALL_FAILED_INSUFFICIENT_STORAGE*) err "not enough space on the OUYA for $name" ;;
 	*INSTALL_FAILED_NO_MATCHING_ABIS* | *INSTALL_FAILED_CPU_ABI_INCOMPATIBLE*) err "$name has no 32-bit ARM code" ;;
 	*INSTALL_FAILED_UPDATE_INCOMPATIBLE* | *INSTALL_FAILED_INCONSISTENT_CERTIFICATES*)

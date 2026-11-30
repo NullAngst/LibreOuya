@@ -211,3 +211,121 @@ lo_sys_rm() {
 		lo_say "removed $1"
 	fi
 }
+
+# ---- files inside an app's private data folder ------------------------------
+# /data/data/<package> belongs to the app's own user (u0_aNN). Files LibreOuya
+# puts there (RetroArch cores and info files) must belong to that user too.
+
+# lo_owner_of <app data dir> : prints "user.group" for files in it.
+# packages.list has the app's uid; ls -ld is the fallback. Toolbox ls prints
+# "perms user group ...", BusyBox and GNU ls put a link count before the user.
+lo_owner_of() {
+	ow_pkg=${1##*/}
+	if [ -r /data/system/packages.list ]; then
+		while read -r ow_p ow_u _; do
+			if [ "$ow_p" = "$ow_pkg" ]; then
+				echo "$ow_u.$ow_u"
+				return 0
+			fi
+		done </data/system/packages.list
+	fi
+	# Word splitting is intended.
+	# shellcheck disable=SC2046
+	set -- $(ls -ld "$1" 2>/dev/null)
+	[ -n "$3" ] || return 1
+	case $2 in
+	*[!0-9]*) echo "$2.$3" ;;
+	*) echo "$3.$4" ;;
+	esac
+}
+
+# lo_app_dir <app data dir> <subfolder> : make the subfolder, owned by the app.
+lo_app_dir() {
+	ad_own=$(lo_owner_of "$1") || lo_fail "$1 does not exist; open the app once first"
+	mkdir -p "$1/$2" || lo_fail "mkdir $1/$2 failed"
+	chown "$ad_own" "$1/$2" || lo_fail "chown $ad_own $1/$2 failed"
+	chmod 0771 "$1/$2"
+}
+
+# lo_app_put <staged> <app data dir> <relative path> <md5> <mode>
+lo_app_put() {
+	ap_own=$(lo_owner_of "$2") || lo_fail "$2 does not exist"
+	ap_have=$(lo_md5 "$1") || lo_fail "cannot read staged $1"
+	[ "$ap_have" = "$4" ] || lo_fail "staged $1 md5 $ap_have, expected $4"
+	cat "$1" >"$2/$3.lotmp" || {
+		rm "$2/$3.lotmp" 2>/dev/null
+		lo_fail "could not write $2/$3 (out of space?)"
+	}
+	chown "$ap_own" "$2/$3.lotmp" || lo_fail "chown failed on $2/$3"
+	chmod "$5" "$2/$3.lotmp" || lo_fail "chmod failed on $2/$3"
+	mv "$2/$3.lotmp" "$2/$3" || lo_fail "rename into $2/$3 failed"
+	lo_say "installed $2/$3"
+}
+
+# lo_app_copy_dir <staged dir> <app data dir> <subfolder> : plain copy of every
+# file, for small files where a per-file md5 would only add noise.
+lo_app_copy_dir() {
+	ac_own=$(lo_owner_of "$2") || lo_fail "$2 does not exist"
+	ac_n=0
+	for ac_f in "$1"/*; do
+		[ -f "$ac_f" ] || continue
+		cat "$ac_f" >"$2/$3/${ac_f##*/}" || lo_fail "copy of $ac_f failed (out of space?)"
+		chown "$ac_own" "$2/$3/${ac_f##*/}"
+		chmod 0644 "$2/$3/${ac_f##*/}"
+		ac_n=$((ac_n + 1))
+	done
+	lo_say "copied $ac_n files to $2/$3"
+}
+
+# ---- sets of new files under /system -----------------------------------------
+# For additions like extra CA certificates: only files that did not exist are
+# written, and their names are recorded so lo_remove_added takes exactly those
+# back out again.
+
+# lo_add_files <staged dir> <target dir> <list name>
+# The staged dir holds the files plus "md5list" with "name md5" lines.
+lo_add_files() {
+	af_src=$1
+	af_dst=$2
+	af_rec=$LO_ST/$3.added
+	lo_prepare
+	[ -f "$af_src/md5list" ] || lo_fail "no md5list in $af_src"
+	while read -r af_n af_m; do
+		af_have=$(lo_md5 "$af_src/$af_n") || lo_fail "cannot read staged $af_n"
+		[ "$af_have" = "$af_m" ] || lo_fail "staged $af_n md5 $af_have, expected $af_m"
+	done <"$af_src/md5list"
+	lo_rw
+	af_c=0
+	while read -r af_n af_m; do
+		if [ -e "$af_dst/$af_n" ]; then
+			lo_say "skipped $af_n, already there"
+			continue
+		fi
+		cat "$af_src/$af_n" >"$af_dst/$af_n.lotmp" || lo_fail "could not write $af_dst/$af_n (out of space?)"
+		chown 0.0 "$af_dst/$af_n.lotmp"
+		chmod 0644 "$af_dst/$af_n.lotmp"
+		mv "$af_dst/$af_n.lotmp" "$af_dst/$af_n" || lo_fail "rename into $af_dst/$af_n failed"
+		echo "$af_n" >>"$af_rec"
+		af_c=$((af_c + 1))
+	done <"$af_src/md5list"
+	lo_ro
+	lo_say "added $af_c files to $af_dst"
+}
+
+# lo_remove_added <target dir> <list name>
+lo_remove_added() {
+	ra_rec=$LO_ST/$2.added
+	[ -f "$ra_rec" ] || lo_fail "no record of files LibreOuya added to $1"
+	lo_rw
+	ra_c=0
+	while read -r ra_n; do
+		[ -n "$ra_n" ] || continue
+		if [ -e "$1/$ra_n" ]; then
+			rm "$1/$ra_n" || lo_fail "could not remove $1/$ra_n"
+			ra_c=$((ra_c + 1))
+		fi
+	done <"$ra_rec"
+	lo_ro
+	rm "$ra_rec"
+	lo_say "removed $ra_c files from $1"
+}

@@ -107,6 +107,18 @@ act() {
 	"$@"
 }
 
+# Like act, but drops the command's own output (adb push progress lines and
+# the like). The command is still shown and logged, and dry run still skips it.
+act_q() {
+	show_cmd "$@"
+	if [ "$LO_DRY" = 1 ]; then
+		printf '  (dry run, not executed)\n'
+		ui_note "  (dry run, not executed)"
+		return 0
+	fi
+	"$@" >/dev/null 2>&1
+}
+
 # ---- prompts ----------------------------------------------------------------
 # Plain terminal prompts by default. In TUI mode (LibreOuyaTUI.sh) the same
 # calls open whiptail or dialog boxes, see lib/ui.sh.
