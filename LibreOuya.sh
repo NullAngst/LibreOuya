@@ -42,6 +42,8 @@ fi
 . "$LO_ROOT/lib/risky.sh"
 # shellcheck source=lib/library.sh
 . "$LO_ROOT/lib/library.sh"
+# shellcheck source=lib/importer.sh
+. "$LO_ROOT/lib/importer.sh"
 # shellcheck source=lib/emu.sh
 . "$LO_ROOT/lib/emu.sh"
 # shellcheck source=lib/certs.sh

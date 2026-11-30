@@ -23,6 +23,11 @@
 * README: using a USB drive for games, with recommended drive type, size, power and format, Linux formatting steps, CHD/CSO tips and filling the drive on the PC
 * `library prep-usb DIR` (on the PC, no OUYA needed): makes a `ROMs` folder in a USB drive's root with a folder per supported system plus `bios`, each with a README.txt naming its file types, emulator and BIOS files; safe to rerun
 * `library check-usb DIR` (on the PC): counts games per system, flags files RetroArch will not list or that sit outside a system folder, checks BIOS md5s, warns about missing required BIOS
+* Games kept in folders work everywhere: playlists look inside folders at any depth, list each .cue/.chd/.pbp and so on once, never the .bin tracks, skip an .iso/.img next to a .cue, and label entries by file name
+* Multi-disc games ("(Disc N)" in the names, in one folder, subfolders or separate folders) get an .m3u in the folder their discs share; playlists show the .m3u and hide its discs; `check-usb` offers to write them on a drive, `library sync` writes them over the cable
+* BIOS files are identified by md5 and copied (`library bios`) or renamed (`check-usb`) to the names the emulators look for, so `SCPH-1001.bin` becomes `scph1001.bin`; unknown PS1-style names are lowercased with the hyphen dropped; added scph5500.bin and scph5502.bin to the PlayStation list
+* `check-usb` counts games the way the playlists will list them, checks every .cue for missing tracks, and flags files FAT32 cannot hold
+* `library sync` counts folder sizes, and copies whole game folders as before
 * `library setup` on the OUYA spots a prepared drive, lists it first and uses its folders as they are; the default library folder name is now `ROMs`
 * `library configure` offers RetroArch's menu screensaver for plasma and OLED TVs
 * BIOS checks no longer use `find -maxdepth`, which is not POSIX

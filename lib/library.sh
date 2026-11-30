@@ -140,8 +140,8 @@ EOF
 
 # lib_put <local file> <device dir> : copy one file into the library.
 lib_put() {
-	local f=$1 dir=$2 name
-	name=$(basename -- "$f")
+	local f=$1 dir=$2 name=${3:-}
+	[ -n "$name" ] || name=$(basename -- "$f")
 	if [ "$LO_LIB_WRITE" != root ]; then
 		act_q adb_dev push "$f" "$dir/$name" || { err "push failed: $name"; return 1; }
 		return 0
@@ -359,76 +359,223 @@ library_prep() {
 # library_check_usb <drive or ROMs folder on this PC> : games per system,
 # files in the wrong place, BIOS check, missing required BIOS. Changes nothing.
 library_check_usb() {
-	local dir=${1:-} root sys f name games other ex total=0 bios_here
+	local dir=${1:-} root sys f name games other ex total=0 bios_here work m3us=0 renames=() p cues fat m listing refs
 	[ -d "$dir" ] || die "usage: LibreOuya.sh library check-usb <the USB drive's folder on this PC>"
 	root=$(usb_root "$dir")
 	[ -d "$root" ] || die "no $LO_LIB_DIRNAME folder in $dir; run: ./LibreOuya.sh library prep-usb $dir"
 	heading "Check $root"
+	work=$(mktemp -d "${TMPDIR:-/tmp}/libreouya-check.XXXXXX") || die "mktemp failed"
 	for f in "$root"/*; do
 		[ -f "$f" ] || continue
-		case $(basename -- "$f") in README.txt) continue ;; esac
+		skip_name "$(basename -- "$f")" && continue
 		warn "$(basename -- "$f") sits in $LO_LIB_DIRNAME itself; move it into its system's folder"
 	done
 	bios_here=$(for f in "$root"/bios/*; do [ -f "$f" ] && basename -- "$f"; done)
+	# Count the way the playlists will: an .m3u is one game, tracks are not games.
+	listing=$(local_listing "$root")
+	refs=$(local_m3u_refs "$root" "$listing")
 	while IFS= read -r sys; do
 		sys_get "$sys"
 		[ -d "$root/$sys" ] || { warn "folder $sys is missing (library prep-usb adds it)"; continue; }
-		games=0 other=0 ex=''
+		other=0 ex=''
+		p=()
+		games=$(lib_entries "$listing" "$refs" "$sys" | grep -c . || true)
 		for f in "$root/$sys"/*; do
 			[ -e "$f" ] || continue
 			name=$(basename -- "$f")
-			case $name in README.txt | .*) continue ;; esac
-			if [ -d "$f" ] || ext_ok "$name" "$S_EXTS"; then
-				games=$((games + 1))
-			else
+			skip_name "$name" && continue
+			p+=("$f")
+			if [ -f "$f" ] && ! ext_ok "$name" "$S_EXTS"; then
 				other=$((other + 1))
 				[ -n "$ex" ] || ex=$name
 			fi
 		done
-		[ "$games" -gt 0 ] || [ "$other" -gt 0 ] || continue
+		[ "${#p[@]}" -gt 0 ] || continue
+		if [ "$games" -eq 0 ]; then
+			warn "$sys has files but nothing RetroArch would list (types: $S_EXTS)"
+		fi
 		total=$((total + games))
 		say "  $(printf '%-13s %5d' "$sys" "$games")  $S_LABEL"
 		case $sys in
-		psx | segacd | pcenginecd) [ "$other" -gt 0 ] && say "                       plus $other track/other file(s), fine for .bin tracks next to .cue sheets" ;;
+		psx | segacd | pcenginecd)
+			[ "$other" -gt 0 ] && say "                       plus $other loose track/other file(s), fine for .bin tracks next to their .cue"
+			# Every track a .cue names has to be next to it, spelled the same.
+			cues=$(cue_missing "$root/$sys")
+			[ -n "$cues" ] && printf '%s\n' "$cues" | while IFS= read -r m; do warn "$sys: ${m#"$root/$sys"/}"; done
+			;;
 		*) [ "$other" -gt 0 ] && warn "$sys: $other file(s) RetroArch will not list, like $ex (types: $S_EXTS)" ;;
 		esac
-		if [ "$games" -gt 0 ] && [ "$S_BIOS_NEED" = required ] &&
-			! printf '%s\n' "$bios_here" | grep -qxF -f <(bios_names "$S_BIOS"); then
-			warn "$S_LABEL needs a BIOS in bios/: $(bios_names "$S_BIOS" | tr '\n' ' ')"
+		if [ "${#p[@]}" -gt 0 ]; then
+			m3u_plan "${p[@]}" >"$work/m3u.$sys"
+			if [ -s "$work/m3u.$sys" ]; then
+				cut -f 1 "$work/m3u.$sys" | sort -u | while IFS= read -r m; do
+					say "                       multi-disc without an .m3u: $m ($(awk -F '\t' -v m="$m" '$1 == m' "$work/m3u.$sys" | wc -l | tr -d ' ') discs)"
+				done
+				m3us=$((m3us + $(cut -f 1 "$work/m3u.$sys" | sort -u | wc -l)))
+			fi
+		fi
+		if [ "$games" -gt 0 ] && [ "$S_BIOS_NEED" = required ]; then
+			want_bios "$sys" "$root/bios" || warn "$S_LABEL needs a BIOS in bios/: $(bios_names "$S_BIOS" | tr '\n' ' ')"
 		fi
 	done < <(sys_ids)
-	say "Games: $total"
-	if [ -n "$(printf '%s' "$bios_here" | grep -vxF README.txt)" ]; then
+	say "Games: $total, counted as RetroArch's playlists will list them (multi-disc games without an .m3u count once per disc)"
+	fat=$(fat_problems "$root")
+	[ -n "$fat" ] && { warn "files FAT32 cannot hold:"; printf '%s\n' "$fat" | head -n 20 | say_lines '    '; }
+	if [ -n "$(printf '%s\n' "$bios_here" | grep -vxF README.txt)" ]; then
 		say "BIOS files:"
-		bios_check "$root/bios"
+		bios_report "renamed to" < <(for f in "$root"/bios/*; do [ -f "$f" ] && printf '%s\n' "$f"; done)
+		for p in "${BIOS_PLAN[@]}"; do
+			[ "$(basename -- "${p%%|*}")" = "${p#*|}" ] || renames+=("$p")
+		done
 	fi
+	if [ "$m3us" -gt 0 ] || [ "${#renames[@]}" -gt 0 ]; then
+		say ""
+		if ask "Fix it on the drive: write $m3us .m3u file(s) for multi-disc games and give ${#renames[@]} BIOS file(s) the names the emulators look for?"; then
+			if [ "$LO_DRY" = 1 ]; then
+				say "(dry run: nothing written)"
+			else
+				for f in "$work"/m3u.*; do
+					[ -s "$f" ] || continue
+					sys=${f##*.}
+					m3u_write "$f" "$root/$sys" | say_lines "  wrote $sys/"
+				done
+				for p in "${renames[@]}"; do
+					f=${p%%|*} name=${p#*|}
+					if [ -e "$root/bios/$name" ]; then
+						say "  bios/$name already there, left $(basename -- "$f") alone"
+					else
+						mv -- "$f" "$root/bios/$name" && say "  renamed bios/$(basename -- "$f") to $name"
+					fi
+				done
+				sync
+				ok "Fixed."
+			fi
+		fi
+	fi
+	rm -rf -- "$work"
 }
 
-# One device call that lists every system folder:
+# cue_missing <dir> : every track named in a .cue under dir that is not next
+# to it, as "<cue>: missing <track>".
+cue_missing() {
+	local cue d t
+	find "$1" -type f -name '*.[cC][uU][eE]' | while IFS= read -r cue; do
+		d=$(dirname -- "$cue")
+		tr -d '\r' <"$cue" | awk '
+			toupper($1) == "FILE" {
+				l = $0; sub(/^[ \t]*[Ff][Ii][Ll][Ee][ \t]+/, "", l)
+				if (substr(l, 1, 1) == "\"") { l = substr(l, 2); sub(/".*$/, "", l) } else sub(/[ \t].*$/, "", l)
+				print l
+			}' | while IFS= read -r t; do
+			[ -e "$d/$t" ] || printf '%s: missing %s (renamed tracks? the .cue has to list them as they are named)\n' "$cue" "$t"
+		done
+	done
+}
+
+# want_bios <system> <bios dir> : 0 when one of the system's BIOS files is
+# there, under its right name.
+want_bios() {
+	local n
+	sys_get "$1"
+	while IFS= read -r n; do
+		[ -f "$2/$n" ] && return 0
+	done < <(bios_names "$S_BIOS")
+	return 1
+}
+
+# One device call that lists every system folder, subfolders included:
 #   == id
-#   file names...
+#   paths relative to the system folder (files and folders alike)
 lib_listing() {
-	local cmd='' sys
+	local cmd='' sys out flag=-R
 	while IFS= read -r sys; do
-		cmd="$cmd echo '== $sys'; ls $LO_LIB_ROOT/$sys 2>/dev/null;"
+		cmd="$cmd echo '== $sys'; ls $flag $LO_LIB_ROOT/$sys 2>/dev/null;"
 	done < <(sys_ids)
-	dsh "$cmd" || true
+	out=$(dsh "$cmd" || true)
+	case $out in
+	*'nknown option'* | *'nvalid option'*)
+		# An ls without -R: top level only.
+		out=$(dsh "${cmd// -R / }" || true)
+		;;
+	esac
+	printf '%s\n' "$out" | ls_r_parse "$LO_LIB_ROOT"
+}
+
+# ls -R output with "== id" markers on stdin -> "== id" and relative paths.
+# Each "/path:" header switches the folder the names below it belong to.
+ls_r_parse() {
+	tr -d '\r' | awk -v root="$1" '
+		/^== / { sys = $2; base = root "/" sys; cur = base; print; next }
+		/^\/.*:$/ { cur = substr($0, 1, length($0) - 1); next }
+		$0 == "" { next }
+		{
+			if (cur == base) print $0
+			else if (index(cur, base "/") == 1) print substr(cur, length(base) + 2) "/" $0
+		}
+	'
+}
+
+# lib_m3u_refs <listing> : "id<TAB>path" for every disc an .m3u on the OUYA
+# points at, so the playlist shows the .m3u and not each disc.
+lib_m3u_refs() {
+	local cmd='' sys rel
+	while IFS=$'\t' read -r sys rel; do
+		cmd="$cmd echo $(shq "== $sys $rel"); cat $(shq "$LO_LIB_ROOT/$sys/$rel") 2>/dev/null;"
+	done < <(printf '%s\n' "$1" | awk '/^== / { s = $2; next } tolower($0) ~ /\.m3u$/ { print s "\t" $0 }')
+	[ -n "$cmd" ] || return 0
+	{ dsh "$cmd" || true; } | tr -d '\r' | awk '
+		/^== / { s = $2; m = substr($0, length("== " s " ") + 1); d = m; if (sub(/\/[^\/]*$/, "", d) == 0) d = ""; next }
+		$0 == "" || /^#/ { next }
+		{ p = $0; sub(/^\.\//, "", p); print s "\t" (d == "" ? p : d "/" p) }
+	'
+}
+
+# lib_entries <listing> <refs> <system> : the paths that belong in a playlist.
+lib_entries() {
+	sys_get "$3"
+	printf '%s\n' "$1" | awk -v s="$3" '/^== / { c = ($2 == s); next } c' |
+		awk -v exts=",$S_EXTS," -v refs="$2" -v s="$3" '
+			BEGIN {
+				n = split(refs, r, "\n")
+				for (i = 1; i <= n; i++) { split(r[i], kv, "\t"); if (kv[1] == s) skip[kv[2]] = 1 }
+			}
+			{
+				rel = $0; n = split(rel, p, "/"); file = p[n]
+				dir = (n > 1) ? substr(rel, 1, length(rel) - length(file) - 1) : ""
+				dot = 0; for (i = length(file); i > 0; i--) if (substr(file, i, 1) == ".") { dot = i; break }
+				if (!dot) next
+				e = tolower(substr(file, dot + 1))
+				if (index(exts, "," e ",") == 0) next
+				if (rel in skip) next
+				c++; cand[c] = rel; ce[c] = e; cd[c] = dir
+				if (e == "cue" || e == "ccd") hascue[dir] = 1
+			}
+			END {
+				for (i = 1; i <= c; i++) {
+					# An .iso or .img next to a .cue is that cue'"'"'s data track.
+					if ((ce[i] == "iso" || ce[i] == "img") && (cd[i] in hascue)) continue
+					print cand[i]
+				}
+			}'
 }
 
 library_status() {
-	local free
+	local free listing refs sys n
 	need_ouya
 	lib_need || return 1
 	heading "Game library: $LO_LIB_ROOT"
 	free=$(dev_free "$LO_LIB_ROOT")
 	say "Free space: $(human_bytes "${free:-0}"), copies via: $LO_LIB_WRITE"
-	lib_listing | awk -v f="$LO_SYSTEMS_FILE" '
-		BEGIN { FS = "|"; while ((getline l < f) > 0) { if (l ~ /^[a-z0-9]/) { split(l, a, "|"); lab[a[1]] = a[2]; ord[++n] = a[1] } } FS = " " }
-		/^== / { cur = $2; next }
-		cur != "" && NF { c[cur]++ }
-		END { for (i = 1; i <= n; i++) { s = ord[i]; if (c[s]) printf "    %-13s %5d  %s\n", s, c[s], lab[s] } }
-	' | say_lines ''
-	say "Empty systems are not listed. BIOS folder: $LO_LIB_ROOT/bios"
+	listing=$(lib_listing)
+	refs=$(lib_m3u_refs "$listing")
+	while IFS= read -r sys; do
+		n=$(lib_entries "$listing" "$refs" "$sys" | grep -c . || true)
+		[ "$n" -gt 0 ] || continue
+		sys_get "$sys"
+		say "    $(printf '%-13s %5d' "$sys" "$n")  $S_LABEL"
+	done < <(sys_ids)
+	say "Counts are playlist entries: a multi-disc game with an .m3u is one. Empty systems are not listed."
+	say "BIOS folder: $LO_LIB_ROOT/bios"
 	bios_missing
 }
 
@@ -486,7 +633,7 @@ library_sync() {
 
 # sync_one <system> <local dir>
 sync_one() {
-	local sys=$1 src=$2 dst f name sz rsz new=() other=() same=0 total=0 i=0 free
+	local sys=$1 src=$2 dst f name sz rsz new=() other=() all=() same=0 total=0 i=0 free m3u_plan_f m m3u_new=() d
 	sys_get "$sys"
 	dst=$LO_LIB_ROOT/$sys
 	say ""
@@ -498,9 +645,17 @@ sync_one() {
 	for f in "$src"/*; do
 		[ -e "$f" ] || continue
 		name=$(basename -- "$f")
-		case $name in .* | *.txt | *.nfo | desktop.ini | Thumbs.db) continue ;; esac
+		skip_name "$name" && continue
+		case $name in *.txt) continue ;; esac
+		all+=("$f")
+		# A folder is one game (multi-file and multi-disc games), copied whole.
 		if [ -d "$f" ]; then
-			if [ -n "${have[$name]+x}" ]; then same=$((same + 1)); else new+=("$f"); fi
+			if [ -n "${have[$name]+x}" ]; then
+				same=$((same + 1))
+			else
+				new+=("$f")
+				total=$((total + $(du -sk -- "$f" | cut -f 1) * 1024))
+			fi
 			continue
 		fi
 		sz=$(size_of "$f")
@@ -524,8 +679,16 @@ sync_one() {
 			done
 		fi
 	fi
+	# Multi-disc games that need an .m3u on the OUYA.
+	m3u_plan_f=$LO_RUN/m3u.$sys
+	if [ "${#all[@]}" -gt 0 ]; then m3u_plan "${all[@]}" >"$m3u_plan_f"; else : >"$m3u_plan_f"; fi
+	while IFS= read -r m; do
+		[ -n "$m" ] || continue
+		{ dsh "ls $(shq "$dst/$m") 2>/dev/null" || true; } | grep -q . || m3u_new+=("$m")
+	done < <(cut -f 1 "$m3u_plan_f" | sort -u)
 	say "  $same already there, ${#new[@]} to copy ($(human_bytes "$total"))"
-	[ "${#new[@]}" -gt 0 ] || return 0
+	[ "${#m3u_new[@]}" -gt 0 ] && say "  ${#m3u_new[@]} multi-disc game(s) get an .m3u so RetroArch lists them once: ${m3u_new[*]}"
+	[ "${#new[@]}" -gt 0 ] || [ "${#m3u_new[@]}" -gt 0 ] || return 0
 	free=$(dev_free "$LO_LIB_ROOT")
 	if [ -n "$free" ] && [ "$total" -gt "$free" ]; then
 		warn "that is more than the $(human_bytes "$free") free on the drive"
@@ -540,6 +703,12 @@ sync_one() {
 		else
 			lib_put "$f" "$dst" || warn "copy failed: $f"
 		fi
+	done
+	for m in "${m3u_new[@]}"; do
+		awk -F '\t' -v m="$m" '$1 == m { print $2 }' "$m3u_plan_f" >"$LO_RUN/disc.m3u"
+		d=$(dirname -- "$m")
+		[ "$d" = . ] && d='' || d=/$d
+		lib_put "$LO_RUN/disc.m3u" "$dst$d" "$(basename -- "$m")" || warn "could not write $m"
 	done
 	ok "  $S_LABEL done"
 }
@@ -561,44 +730,19 @@ bios_table() {
 	done <"$LO_SYSTEMS_FILE"
 }
 
-# bios_check <local dir> : prints a report, sets BIOS_OK (files worth pushing).
-bios_check() {
-	local dir=$1 f name md5 want lab need found
-	BIOS_OK=()
-	for f in "$dir"/*; do
-		[ -f "$f" ] || continue
-		name=$(basename -- "$f")
-		case $name in README.txt | .*) continue ;; esac
-		md5=$(md5_of "$f")
-		found=$(bios_table | awk -F '\t' -v n="$name" 'tolower($1) == tolower(n)')
-		if [ -z "$found" ]; then
-			say "  ?  $name: not in LibreOuya's list, copied as-is"
-			BIOS_OK+=("$f")
-			continue
-		fi
-		IFS=$'\t' read -r _ want lab need <<<"$(printf '%s\n' "$found" | head -n 1)"
-		if [ "$want" = - ] || [ "$want" = "$md5" ]; then
-			say "  OK $name ($lab)"
-			BIOS_OK+=("$f")
-		else
-			say "  !! $name ($lab): md5 $md5, expected $want. RetroArch may reject it; a bad dump is the usual cause"
-			BIOS_OK+=("$f")
-		fi
-	done
-}
 
 library_bios() {
-	local dir=${1:-} f
+	local dir=${1:-} p
 	need_ouya
 	[ -d "$dir" ] || die "usage: LibreOuya.sh library bios <folder of BIOS files on this PC>"
 	lib_need || return 1
 	heading "BIOS files"
-	bios_check "$dir"
-	[ "${#BIOS_OK[@]}" -gt 0 ] || { say "No files in $dir."; return 0; }
-	ask "Copy ${#BIOS_OK[@]} file(s) to $LO_LIB_ROOT/bios? (dump BIOS files from hardware you own)" || return 0
+	bios_report < <(for p in "$dir"/*; do [ -f "$p" ] && printf '%s\n' "$p"; done)
+	[ "${#BIOS_PLAN[@]}" -gt 0 ] || { say "No BIOS files in $dir."; return 0; }
+	ask "Copy ${#BIOS_PLAN[@]} file(s) to $LO_LIB_ROOT/bios? (dump BIOS files from hardware you own)" || return 0
 	lib_sh "make bios folder" "mkdir -p $LO_LIB_ROOT/bios" || return 1
-	for f in "${BIOS_OK[@]}"; do
-		lib_put "$f" "$LO_LIB_ROOT/bios" || warn "copy failed: $f"
+	for p in "${BIOS_PLAN[@]}"; do
+		lib_put "${p%%|*}" "$LO_LIB_ROOT/bios" "${p#*|}" || warn "copy failed: ${p%%|*}"
 	done
 	ok "BIOS files copied."
 	bios_missing
@@ -816,13 +960,16 @@ library_configure() {
 
 # ---- playlists ---------------------------------------------------------------
 
-# lpl_build <system> <core path> <core name> : names on stdin, JSON on stdout.
+# lpl_build <system> <core path> <core name> : paths relative to the system
+# folder on stdin (already picked by lib_entries), JSON on stdout. The label
+# is the file name without its extension, wherever the file sits.
 lpl_build() {
 	sys_get "$1"
 	jq -R -s --arg root "$LO_LIB_ROOT/$1" --arg core "$2" --arg cname "$3" --arg db "$S_PLAYLIST.lpl" --arg exts ",$S_EXTS," '
 		split("\n") | map(sub("\r$"; "")) | map(select(length > 0))
 		| map(select((split(".") | if length > 1 then ("," + (last | ascii_downcase) + ",") else "/none/" end) as $e | $exts | contains($e)))
-		| sort_by(ascii_downcase)
+		| map({ rel: ., label: (split("/") | last | sub("\\.[^.]*$"; "")) })
+		| sort_by(.label | ascii_downcase)
 		| {
 			version: "1.5",
 			default_core_path: $core,
@@ -832,8 +979,8 @@ lpl_build() {
 			left_thumbnail_mode: 0,
 			sort_mode: 0,
 			items: map({
-				path: ($root + "/" + .),
-				label: (sub("\\.[^.]*$"; "")),
+				path: ($root + "/" + .rel),
+				label: .label,
 				core_path: "DETECT",
 				core_name: "DETECT",
 				crc32: "DETECT",
@@ -843,7 +990,7 @@ lpl_build() {
 }
 
 library_playlists() {
-	local listing tmp sys core cname n made=0 plist
+	local listing refs tmp sys core cname n made=0 plist
 	need_ouya
 	need_cmds jq
 	lib_need || return 1
@@ -864,12 +1011,13 @@ library_playlists() {
 		fi
 	fi
 	listing=$(lib_listing)
+	refs=$(lib_m3u_refs "$listing")
 	tmp=$(mktemp -d "${TMPDIR:-/tmp}/libreouya-lpl.XXXXXX") || die "mktemp failed"
 	while IFS= read -r sys; do
 		sys_get "$sys"
 		core=${S_CORES%%,*}
 		cname="$S_LABEL ($core)"
-		printf '%s\n' "$listing" | awk -v s="$sys" '/^== / { c = ($2 == s); next } c' |
+		lib_entries "$listing" "$refs" "$sys" |
 			lpl_build "$sys" "/data/data/$LO_RA_PKG/cores/${core}_libretro_android.so" "$cname" >"$tmp/$S_PLAYLIST.lpl"
 		n=$(jq '.items | length' "$tmp/$S_PLAYLIST.lpl")
 		if [ "$n" -eq 0 ]; then

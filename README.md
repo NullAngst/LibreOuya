@@ -211,14 +211,23 @@ Setting it up, the way I'd do it: prep and fill the drive on the PC, then hand i
    ```
 
    That makes a `ROMs` folder in the drive's root with a folder for every system LibreOuya supports (`nes`, `snes`, `gb`, `gbc`, `gba`, `n64`, `nds`, `megadrive`, `mastersystem`, `gamegear`, `segacd`, `sega32x`, `pcengine`, `pcenginecd`, `psx`, `psp`, `arcade`, `mame2003`, `neogeo`, `atari2600`, `atari7800`, `lynx`, `ngp`, `wonderswan`, `dos`, `scummvm`) plus `bios`. Each folder gets a `README.txt` saying which file types go there, which emulator runs them and which BIOS files that system wants. No OUYA needed for this step. Running it again later adds any missing folders and leaves your games alone.
-4. Copy your games into their folders with any file manager, and BIOS files into `ROMs/bios`.
+4. Copy your games into their folders with any file manager, and BIOS files into `ROMs/bios`. Keep games the way you already have them: a folder per game is fine, so are discs a folder deeper, a `.cue` with a pile of `.bin` tracks, `.chd` and the rest. BIOS files can keep whatever names they came with; the next step sorts that out.
 5. Check the drive before it leaves the PC:
 
    ```
    ./LibreOuya.sh library check-usb /media/<you>/OUYAGAMES
    ```
 
-   It counts games per system, flags files RetroArch won't list (wrong extension, or sitting loose in `ROMs` instead of a system folder), checks BIOS files against known md5s, and warns about systems that have games but are missing a BIOS they need. It changes nothing.
+   It reports, per system, how many games RetroArch's playlists will show, and flags anything that won't work:
+
+   - files RetroArch won't list (wrong extension, or sitting loose in `ROMs` instead of a system folder)
+   - `.cue` sheets that name a track file that isn't next to them, usually from renamed `.bin` files
+   - files FAT32 can't hold (4 GB or bigger, or names with `: * ? " < > | \`)
+   - multi-disc games without an `.m3u`
+   - BIOS files: each one is identified by its md5, so a dump called `SCPH-1001.bin` is recognised as `scph1001.bin`, the name the emulator looks for; a known name with the wrong md5 is flagged as a bad dump
+   - systems that have games but are missing a BIOS they need
+
+   At the end it offers to fix what it can on the drive: write the missing `.m3u` files and rename BIOS files to the names the emulators look for. Say no and it changes nothing.
 6. Eject the drive properly (your file manager's eject, or `sync` then `umount`), and plug it into the OUYA's USB port. If you also need the keyboard plugged in, use a hub (a powered one for hard drives).
 7. `./LibreOuya.sh emulation` and say yes to the steps. Step 1 finds the prepared drive and offers it first; steps 6 and 7 (copying games and BIOS over the cable) can be skipped, since they're already on the drive. Or run the pieces yourself: `library setup`, `library configure`, `cores`, `library playlists`.
 
@@ -226,7 +235,23 @@ Adding games later: plug the drive back into the PC, copy them into their folder
 
 Quit RetroArch before you unplug the drive, and plug it back into the same port before starting RetroArch, or its playlists point at games that aren't there.
 
-### Copying games
+### Games in folders, multi-file and multi-disc games
+
+Put games in a system's folder however you keep them. All of these work:
+
+```
+ROMs/psx/Crash Bandicoot (USA).chd
+ROMs/psx/Army Men - Sarge's Heroes (USA)/Army Men - Sarge's Heroes (USA).cue + .bin
+ROMs/psx/Fifth Element, The (USA)/Fifth Element, The (USA).cue + (Track 01).bin to (Track 10).bin
+ROMs/psx/RE2/Resident Evil 2 (USA) (Disc 1)/... and RE2/Resident Evil 2 (USA) (Disc 2)/...
+ROMs/psx/Final Fantasy VII (USA) (Disc 1)/... (Disc 2)/... (Disc 3)/...
+```
+
+When LibreOuya builds playlists, it looks inside folders at any depth. Each `.cue` (or `.chd`, `.pbp`, `.iso` and so on) is one entry, and the `.bin` tracks under a `.cue` never show up on their own. An `.iso` or `.img` sitting next to a `.cue` is taken as that cue's data track. Labels come from the file name, so "Resident Evil 2 (USA)" shows up, not "RE2".
+
+Multi-disc games are matched on "(Disc 1)", "(Disc 2)" and so on in the file names, whether the discs share a folder, sit in subfolders of one game folder, or are separate top-level folders. Each set gets an `.m3u` listing its discs in order, placed in the folder the discs share. That way the game shows up once in RetroArch, and Disc Control in the quick menu swaps discs when the game asks. A game that already has an `.m3u` is left alone. `check-usb` writes them for a drive filled on the PC, and `library sync` writes them when it copies over the cable.
+
+### Copying games over the cable
 
 `library sync ~/roms` copies from a folder with one subfolder per system. Folder names are matched loosely, so `Genesis`, `megadrive` and `md` all land in `megadrive`, and `PS1` lands in `psx`. Folders it doesn't recognise get a chooser. One system's games without subfolders: `library sync ~/roms/snes snes`.
 
@@ -236,7 +261,7 @@ Only copy games you own.
 
 ### BIOS files
 
-`library bios ~/bios` checks each file against the md5s from the libretro docs and tells you, per file, whether it's a known good dump, a known name with the wrong md5 (usually a bad dump; RetroArch may refuse it), or not in the list. Then it copies them to the library's `bios` folder and warns about systems that have games but are missing a BIOS they need (Sega CD, PC Engine CD, Lynx, Neo Geo).
+`library bios ~/bios` checks each file against the md5s from the libretro docs and tells you, per file, whether it's a known good dump, a known dump under another name (copied under the right one: `SCPH-1001.bin` becomes `scph1001.bin`), a known name with the wrong md5 (usually a bad dump; RetroArch may refuse it), or not in the list. PlayStation BIOS files that aren't in the list still get lowercased with the hyphen dropped (`SCPH-7003.bin` becomes `scph7003.bin`), since PCSX ReARMed falls back to any file named `scph*`. Then it copies them to the library's `bios` folder and warns about systems that have games but are missing a BIOS they need (Sega CD, PC Engine CD, Lynx, Neo Geo).
 
 Dump BIOS files from hardware you own.
 
@@ -258,7 +283,7 @@ Downloaded cores are cached for 30 days, then fetched again, so they stay curren
 
 ### Playlists
 
-`library playlists` builds a RetroArch playlist for every system that has games on the OUYA, named after libretro's database so the Playlist Thumbnails Updater in RetroArch finds box art. Each playlist starts its games with that system's recommended core, so picking a game with the controller is all it takes. Run it again after copying more games.
+`library playlists` builds a RetroArch playlist for every system that has games on the OUYA, looking inside game folders as described above, named after libretro's database so the Playlist Thumbnails Updater in RetroArch finds box art. Each playlist starts its games with that system's recommended core, so picking a game with the controller is all it takes. Run it again after copying more games.
 
 ### Standalone emulators
 

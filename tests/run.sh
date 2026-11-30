@@ -47,6 +47,8 @@ LO_VERSION='test'
 . "$T_ROOT/lib/dns.sh"
 # shellcheck source=lib/library.sh
 . "$T_ROOT/lib/library.sh"
+# shellcheck source=lib/importer.sh
+. "$T_ROOT/lib/importer.sh"
 # shellcheck source=lib/certs.sh
 . "$T_ROOT/lib/certs.sh"
 # shellcheck source=lib/linux.sh
@@ -198,6 +200,97 @@ case $out in *'!! bios_CD_U.bin'*) r=0 ;; *) r=1 ;; esac
 check "check-usb: wrong BIOS md5 reported" 0 "$r"
 (ask() { return 0; }; library_prep "$usb" >/dev/null 2>&1)
 check "prep-usb again leaves games alone" x "$(cat "$usb/ROMs/snes/Game One.sfc")"
+
+# ---- games kept in folders, multi-file and multi-disc (a real PS1 layout)
+ps=$T_TMP/stick/ROMs/psx
+mkdir -p "$ps/RE2/Resident Evil 2 (USA) (Disc 1)" "$ps/RE2/Resident Evil 2 (USA) (Disc 2)" \
+	"$ps/Fifth Element, The (USA)" "$ps/Army Men - Sarge's Heroes (USA)" \
+	"$ps/Final Fantasy VII (USA) (Disc 1)" "$ps/Final Fantasy VII (USA) (Disc 2)" "$ps/Final Fantasy VII (USA) (Disc 3)" \
+	"$ps/Fear Effect" "$T_TMP/stick/ROMs/bios"
+for n in 1 2; do
+	d="$ps/RE2/Resident Evil 2 (USA) (Disc $n)"
+	: >"$d/Resident Evil 2 (USA) (Disc $n) (Track 1).bin"
+	: >"$d/Resident Evil 2 (USA) (Disc $n) (Track 2).bin"
+	printf 'FILE "Resident Evil 2 (USA) (Disc %s) (Track 1).bin" BINARY\r\n  TRACK 01 MODE2/2352\r\nFILE "Resident Evil 2 (USA) (Disc %s) (Track 2).bin" BINARY\r\n  TRACK 02 AUDIO\r\n' "$n" "$n" >"$d/Resident Evil 2 (USA) (Disc $n).cue"
+done
+for n in 1 2 3; do
+	printf 'x' >"$ps/Final Fantasy VII (USA) (Disc $n)/Final Fantasy VII (USA) (Disc $n).chd"
+done
+f="$ps/Fifth Element, The (USA)"
+: >"$f/Fifth Element, The (USA).cue"
+for n in 01 02 03; do
+	: >"$f/Fifth Element, The (USA) (Track $n).bin"
+	printf 'FILE "Fifth Element, The (USA) (Track %s).bin" BINARY\n' "$n" >>"$f/Fifth Element, The (USA).cue"
+done
+printf 'FILE "Fifth Element, The (USA) (Track 04).bin" BINARY\n' >>"$f/Fifth Element, The (USA).cue"
+a="$ps/Army Men - Sarge's Heroes (USA)"
+: >"$a/Army Men - Sarge's Heroes (USA).bin"
+printf 'FILE "Army Men - Sarge'"'"'s Heroes (USA).bin" BINARY\n' >"$a/Army Men - Sarge's Heroes (USA).cue"
+for n in 1 2; do printf 'x' >"$ps/Fear Effect/Fear Effect (USA) (Disc $n).cue"; done
+printf 'Fear Effect (USA) (Disc 1).cue\nFear Effect (USA) (Disc 2).cue\n' >"$ps/Fear Effect/Fear Effect (USA).m3u"
+got=$(m3u_plan "$ps"/*)
+want=$(printf '%s\t%s\n' \
+	"Final Fantasy VII (USA).m3u" "Final Fantasy VII (USA) (Disc 1)/Final Fantasy VII (USA) (Disc 1).chd" \
+	"Final Fantasy VII (USA).m3u" "Final Fantasy VII (USA) (Disc 2)/Final Fantasy VII (USA) (Disc 2).chd" \
+	"Final Fantasy VII (USA).m3u" "Final Fantasy VII (USA) (Disc 3)/Final Fantasy VII (USA) (Disc 3).chd" \
+	"RE2/Resident Evil 2 (USA).m3u" "Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).cue" \
+	"RE2/Resident Evil 2 (USA).m3u" "Resident Evil 2 (USA) (Disc 2)/Resident Evil 2 (USA) (Disc 2).cue")
+check "m3u: discs in subfolders and in separate folders, existing m3u left alone" "$want" "$got"
+printf 'x' >"$ps/RE2/Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).chd"
+check "m3u: .chd preferred over .cue for the same disc" "Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).chd" \
+	"$(m3u_plan "$ps/RE2" | awk -F '\t' 'NR == 1 { print $2 }')"
+rm -f -- "$ps/RE2/Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).chd"
+m3u_plan "$ps"/* >"$T_TMP/plan"
+m3u_write "$T_TMP/plan" "$ps" >/dev/null
+check "m3u_write: relative paths, one per disc" $'Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).cue\nResident Evil 2 (USA) (Disc 2)/Resident Evil 2 (USA) (Disc 2).cue' "$(cat "$ps/RE2/Resident Evil 2 (USA).m3u")"
+check "m3u_plan: nothing left once written" "" "$(m3u_plan "$ps"/*)"
+got=$(cue_missing "$ps" | sed 's/ (renamed.*//; s|.*/||')
+check "cue check: only the missing track, quotes and apostrophes handled" "Fifth Element, The (USA).cue: missing Fifth Element, The (USA) (Track 04).bin" "$got"
+
+# bios_identify with a stand-in table entry, since real BIOS dumps are not in the repo
+printf 'pretend bios\n' >"$T_TMP/stick/ROMs/bios/SCPH-1001.bin"
+fake_md5=$(md5_of "$T_TMP/stick/ROMs/bios/SCPH-1001.bin")
+: >"$T_TMP/stick/ROMs/bios/SCPH-7003.bin"
+: >"$T_TMP/stick/ROMs/bios/DTLH-3000.bin"
+got=$( (
+	bios_table() { printf 'scph1001.bin\t%s\tPlayStation\toptional\n' "$fake_md5"; }
+	bios_identify "$T_TMP/stick/ROMs/bios/SCPH-1001.bin"
+	bios_identify "$T_TMP/stick/ROMs/bios/SCPH-7003.bin"
+	bios_identify "$T_TMP/stick/ROMs/bios/DTLH-3000.bin"
+) )
+check "bios: known by md5 gets its right name, unknown PS1 names normalised" $'scph1001.bin\trenamed\tPlayStation\nscph7003.bin\tunknown\t-\ndtlh3000.bin\tunknown\t-' "$got"
+out=$( (
+	bios_table() { printf 'scph1001.bin\t%s\tPlayStation\toptional\n' "$fake_md5"; }
+	ask() { return 0; }
+	library_check_usb "$T_TMP/stick"
+) 2>&1)
+case $out in *'psx'*'    5  PlayStation'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: counts games the way the playlist will list them" 0 "$r"
+case $out in *'multi-disc without an .m3u'*) r=1 ;; *) r=0 ;; esac
+check "check-usb: m3u files already written are not planned again" 0 "$r"
+case $out in *'missing Fifth Element, The (USA) (Track 04).bin'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: reports a .cue with a missing track" 0 "$r"
+r=0; [ -f "$T_TMP/stick/ROMs/bios/scph1001.bin" ] && [ ! -e "$T_TMP/stick/ROMs/bios/SCPH-1001.bin" ] || r=1
+check "check-usb fix: BIOS renamed to what the emulator looks for" 0 "$r"
+mkdir -p "$ps/Metal Gear Solid"
+for n in 1 2; do : >"$ps/Metal Gear Solid/Metal Gear Solid (USA) (Disc $n).cue"; done
+out=$( (ask() { return 0; }; library_check_usb "$T_TMP/stick") 2>&1)
+case $out in *'multi-disc without an .m3u: Metal Gear Solid/Metal Gear Solid (USA).m3u (2 discs)'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: reports a multi-disc game" 0 "$r"
+r=0; [ -f "$ps/Metal Gear Solid/Metal Gear Solid (USA).m3u" ] || r=1
+check "check-usb fix: m3u written next to the discs" 0 "$r"
+
+# the OUYA side: ls -R output to playlist entries
+lsr=$(printf '== psx\r\n/mnt/usbdrive/ROMs/psx:\r\nRE2\r\nFear Effect\r\nCrash (USA).chd\r\n\r\n/mnt/usbdrive/ROMs/psx/RE2:\r\nResident Evil 2 (USA).m3u\r\nResident Evil 2 (USA) (Disc 1)\r\n\r\n/mnt/usbdrive/ROMs/psx/RE2/Resident Evil 2 (USA) (Disc 1):\r\nResident Evil 2 (USA) (Disc 1).cue\r\nResident Evil 2 (USA) (Disc 1) (Track 1).bin\r\n\r\n/mnt/usbdrive/ROMs/psx/Fear Effect:\r\nFear Effect.cue\r\nFear Effect.iso\r\n== snes\r\n')
+listing=$(printf '%s\n' "$lsr" | ls_r_parse /mnt/usbdrive/ROMs)
+check "ls -R: relative paths per system" $'== psx\nRE2\nFear Effect\nCrash (USA).chd\nRE2/Resident Evil 2 (USA).m3u\nRE2/Resident Evil 2 (USA) (Disc 1)\nRE2/Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).cue\nRE2/Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1) (Track 1).bin\nFear Effect/Fear Effect.cue\nFear Effect/Fear Effect.iso\n== snes' "$listing"
+refs=$'psx\tRE2/Resident Evil 2 (USA) (Disc 1)/Resident Evil 2 (USA) (Disc 1).cue'
+check "playlist entries: m3u instead of its discs, no tracks, no iso next to a cue" $'Crash (USA).chd\nRE2/Resident Evil 2 (USA).m3u\nFear Effect/Fear Effect.cue' "$(lib_entries "$listing" "$refs" psx)"
+LO_LIB_ROOT=/mnt/usbdrive/ROMs
+pl=$(lib_entries "$listing" "$refs" psx | lpl_build psx /data/data/com.retroarch/cores/pcsx_rearmed_libretro_android.so "PlayStation (pcsx_rearmed)")
+check "playlist: labels from file names, sorted by label" '["Crash (USA)","Fear Effect","Resident Evil 2 (USA)"]' "$(printf '%s' "$pl" | jq -c '[.items[].label]')"
+check "playlist: full path into the subfolder" "/mnt/usbdrive/ROMs/psx/RE2/Resident Evil 2 (USA).m3u" "$(printf '%s' "$pl" | jq -r '.items[2].path')"
+LO_LIB_ROOT=''
 
 # ---- Alpine folder safety
 for v in /data/local/libreouya/linux/rootfs /mnt/usbdrive/alpine/rootfs; do

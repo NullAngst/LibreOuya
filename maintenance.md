@@ -132,10 +132,11 @@ Run these in order on a box you don't mind reflashing, and note the results in `
 12. `certs update`, reboot, open a Let's Encrypt site in an app that uses the system store; `certs status` shows ISRG Root X1.
 13. `library setup` on a FAT32 USB drive: note whether adb can write to it or LibreOuya falls back to root copies, and the drive's mount point and filesystem name in `mount`. Update `storage_parse_mounts` if it is missed.
 14. Format a USB stick the way the README says and confirm the OUYA mounts it; try an NTFS and an exFAT stick too and note in the README whether either mounts.
-15. `retroarch`, open it once, `library configure`, `cores`, `library sync`, `library playlists`: games launch from the playlists with the right core. Note where `retroarch.cfg` lives on this firmware and whether `/data/data/com.retroarch` is the app's data folder.
-16. `console on`, reboot: RetroArch opens by itself.
-17. `linux setup`, `linux enter` (`cat /etc/alpine-release`, `apk add htop`), `linux ssh on` and log in from the PC, reboot with init.d on and log in again, `linux busybox` then `swap on`, `linux remove` and check `/sdcard` is untouched.
-18. On a ROM (Lineage 11): `rom --from` with the zips, then `status` shows LineageOS and API 19, and a bundle picks newer builds.
+15. `./LibreOuya.sh shell`, then `ls -R /mnt/usbdrive/ROMs/psx`: the playlist builder relies on toolbox `ls -R` printing a `/path:` line before each folder's names. If it doesn't, fix `ls_r_parse` (`lib/library.sh`).
+16. `retroarch`, open it once, `library configure`, `cores`, `library sync`, `library playlists`: games launch from the playlists with the right core. Note where `retroarch.cfg` lives on this firmware and whether `/data/data/com.retroarch` is the app's data folder.
+17. `console on`, reboot: RetroArch opens by itself.
+18. `linux setup`, `linux enter` (`cat /etc/alpine-release`, `apk add htop`), `linux ssh on` and log in from the PC, reboot with init.d on and log in again, `linux busybox` then `swap on`, `linux remove` and check `/sdcard` is untouched.
+19. On a ROM (Lineage 11): `rom --from` with the zips, then `status` shows LineageOS and API 19, and a bundle picks newer builds.
 
 ## 10. Release
 
