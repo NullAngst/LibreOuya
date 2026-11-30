@@ -16,17 +16,18 @@ jobs:
       - name: Install tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck devscripts mksh jq whiptail dialog python3-pexpect
+          sudo apt-get install -y --no-install-recommends shellcheck devscripts mksh jq whiptail dialog python3-pexpect openssl
 
       - name: Lint PC-side scripts
         run: shellcheck -x LibreOuya.sh LibreOuyaTUI.sh tests/run.sh tests/fakebin/adb tests/fakebin/fastboot
 
       - name: Lint device-side scripts (they run under the OUYA's mksh)
         run: |
-          shellcheck -s sh device/lib.sh device/dns.sh
-          checkbashisms device/lib.sh device/dns.sh
+          shellcheck -s sh device/lib.sh device/dns.sh device/linux.sh
+          checkbashisms device/lib.sh device/dns.sh device/linux.sh
           mksh -n device/lib.sh
           mksh -n device/dns.sh
+          mksh -n device/linux.sh
 
       - name: Tests
         # Called through bash because files uploaded through the web UI lose the exec bit.

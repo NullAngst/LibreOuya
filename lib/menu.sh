@@ -18,11 +18,28 @@ LO_MENU=(
 	"oobe|Setup wizard|Get past the setup wizard network check"
 	"root|Root|Root (Superuser su and app)"
 	"unroot|Root|Unroot (put the original su back)"
-	"retroarch|Apps and games|Install RetroArch"
-	"bundle|Apps and games|Install an app bundle from F-Droid"
-	"install|Apps and games|Install APK files from this PC"
-	"push-roms|Apps and games|Copy your games to RetroArch's folder"
-	"push-bios|Apps and games|Copy BIOS files to RetroArch's folder"
+	"emulation|Games and emulators|Guided emulation setup, start to finish"
+	"library prep-usb|Games and emulators|Prepare a USB drive on this PC (ROMs folder per system)"
+	"library check-usb|Games and emulators|Check a USB drive on this PC (games, BIOS files)"
+	"library setup|Games and emulators|Set up the game library on the OUYA (internal or USB)"
+	"library status|Games and emulators|What is in the library"
+	"library sync|Games and emulators|Copy games from this PC (new and changed only)"
+	"library bios|Games and emulators|Check and copy BIOS files"
+	"retroarch|Games and emulators|Install RetroArch"
+	"cores|Games and emulators|Install RetroArch cores (needs root)"
+	"emulators|Games and emulators|Standalone emulators (PPSSPP, Mupen64Plus, your APKs)"
+	"library configure|Games and emulators|Point RetroArch and PPSSPP at the library"
+	"library playlists|Games and emulators|Build RetroArch playlists"
+	"library systems|Games and emulators|Systems, cores and what runs well"
+	"saves backup|Games and emulators|Back up saves to this PC"
+	"saves restore|Games and emulators|Restore saves from this PC"
+	"console on|Games and emulators|Console mode: open RetroArch at boot"
+	"console off|Games and emulators|Console mode: off"
+	"bundle|Apps|Install an app bundle from F-Droid"
+	"install|Apps|Install APK files from this PC"
+	"certs status|Apps|Root certificates: check for Let's Encrypt"
+	"certs update|Apps|Root certificates: add the missing ones"
+	"certs restore|Apps|Root certificates: remove the ones LibreOuya added"
 	"netadb on|Tweaks|Network adb: on"
 	"netadb off|Tweaks|Network adb: off (restore build.prop)"
 	"initd on|Tweaks|Boot-time scripts (init.d): on"
@@ -48,9 +65,17 @@ LO_MENU=(
 	"dns status|Optional: DNS blocker|dnsmasq status"
 	"dns test|Optional: DNS blocker|Test the OUYA's DNS from this PC"
 	"dns remove|Optional: DNS blocker|Remove the DNS blocker"
+	"linux setup|Optional: Alpine Linux|Install Alpine Linux next to Android"
+	"linux enter|Optional: Alpine Linux|Root shell in Alpine (type exit to come back)"
+	"linux ssh on|Optional: Alpine Linux|SSH into Alpine from this PC: on"
+	"linux ssh off|Optional: Alpine Linux|SSH into Alpine: off"
+	"linux busybox|Optional: Alpine Linux|Install a static BusyBox for Android"
+	"linux status|Optional: Alpine Linux|Alpine status"
+	"linux remove|Optional: Alpine Linux|Remove Alpine and everything in it"
 	"recovery boot|RISKY|Boot a recovery image (nothing written)"
 	"recovery flash|RISKY|Flash a custom recovery"
 	"recovery restore|RISKY|Restore the stock recovery"
+	"roms|RISKY|Known OUYA ROMs and what each needs"
 	"rom|RISKY|Install custom ROM zips through CWM"
 	"pmos-boot|DANGEROUS|Boot a postmarketOS image (nothing written)"
 	"uboot|DANGEROUS|Notes on replacing the bootloader (not automated)"
@@ -121,20 +146,36 @@ menu_action() {
 		a=$(menu_pick_bundle) || return 0
 		[ -n "$a" ] && cmd_bundle "$a"
 		;;
-	push-roms)
-		a=$(prompt_value "Folder of games on this PC" '') || return 0
-		b=$(prompt_value "System folder name on the OUYA (nes, snes, gb, gba, megadrive, psx, n64, ...)" psx) || return 0
-		cmd_push_roms "$a" "$b"
+	"library sync")
+		a=$(prompt_value "Folder on this PC: one subfolder per system (nes, snes, psx, ...), or one system's games" '') || return 0
+		[ -n "$a" ] || return 0
+		b=$(prompt_value "System for that folder (empty if it has a subfolder per system; library systems lists them)" '') || return 0
+		if [ -n "$b" ]; then library_sync "$a" "$b"; else library_sync "$a"; fi
 		;;
-	push-bios)
+	"library prep-usb" | "library check-usb")
+		a=$(prompt_value "The USB drive's folder on this PC (Kubuntu mounts it like /media/<you>/<label>)" '') || return 0
+		[ -n "$a" ] || return 0
+		if [ "$cmd" = "library prep-usb" ]; then library_prep "$a"; else library_check_usb "$a"; fi
+		;;
+	"library bios")
 		a=$(prompt_value "Folder of BIOS files on this PC" '') || return 0
-		cmd_push_bios "$a"
+		[ -n "$a" ] && library_bios "$a"
 		;;
 	"recovery boot" | "recovery flash")
 		a=$(prompt_value "Recovery image path (leave empty for the bundled CWM 6.0.3.2)" '') || return 0
 		cmd_recovery "${cmd#recovery }" "$a"
 		;;
 	rom)
+		a=$(choose "Where are the zips?" \
+			"one folder holding a ROM's zips (LibreOuya picks the order)" \
+			"zip files one at a time, in install order") || return 0
+		case $a in
+		one*)
+			b=$(prompt_value "Folder with the zips" '') || return 0
+			[ -n "$b" ] && cmd_rom --from "$b"
+			return
+			;;
+		esac
 		n=1
 		while :; do
 			z=$(prompt_value "ROM zip #$n in install order (leave empty when done)" '') || return 0

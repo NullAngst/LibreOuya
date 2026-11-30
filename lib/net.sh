@@ -118,6 +118,11 @@ cmd_oobe() {
 	local how
 	need_ouya
 	heading "Get past the setup wizard"
+	if ! is_stock; then
+		say "This OUYA runs $LO_ROM. The OUYA setup wizard and its devs.ouya.tv check belong to the stock"
+		say "firmware, so there is nothing to do here."
+		return 0
+	fi
 	say "A freshly flashed OUYA's setup wizard opens a connection to devs.ouya.tv port 80 and"
 	say "refuses to finish when it fails. That name has been dead since 2019."
 	say "This does not turn on the community store; it only satisfies that one check."
@@ -163,6 +168,10 @@ cmd_store() {
 	case $action in
 	on)
 		heading "Community store: on"
+		if ! is_stock; then
+			warn "this OUYA runs $LO_ROM; the OUYA store app only comes with stock firmware."
+			ask "Write the store config anyway (for an OUYA launcher you installed yourself)?" || return 0
+		fi
 		say "Points the OUYA's store, login and DISCOVER at a community server."
 		say "Account step afterwards: 'Existing account', any username, empty password."
 		kind=$(choose "Which server?" \

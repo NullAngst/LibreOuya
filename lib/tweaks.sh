@@ -155,16 +155,29 @@ EOF
 
 # ---- swap -------------------------------------------------------------------
 
+# Find a BusyBox on the OUYA: one on PATH, or the static one LibreOuya puts in
+# /data/local/libreouya/bin from Alpine. Sets BB.
+find_dev_busybox() {
+	local b
+	for b in busybox "$LO_DEV_BB"; do
+		if { dsh "$b mkswap --help 2>&1; $b swapon --help 2>&1" || true; } | grep -qi 'usage'; then
+			BB=$b
+			return 0
+		fi
+	done
+	return 1
+}
+
 cmd_swap() {
-	local action=${1:-} mnt size f
+	local action=${1:-} mnt size f BB=busybox
 	need_ouya
 	need_su
 	case $action in
 	on)
 		heading "Swap file on a USB stick"
-		if ! dsh 'busybox mkswap --help 2>&1; busybox swapon --help 2>&1' | grep -qi 'usage'; then
+		if ! find_dev_busybox; then
 			err "this needs BusyBox on the OUYA (mkswap and swapon are not in the stock toolbox)."
-			say "Install a BusyBox build you trust, then run this again."
+			say "LibreOuya can install a static one from Alpine: ./LibreOuya.sh linux setup, then linux busybox."
 			return 1
 		fi
 		mnt=$(prompt_value "Where is the USB stick mounted on the OUYA?" /mnt/usbdrive) || return 0
@@ -176,13 +189,13 @@ cmd_swap() {
 		root_job "create swap" <<EOF || return 1
 [ -d $mnt ] || lo_fail "$mnt does not exist; is the stick plugged in?"
 dd if=/dev/zero of=$mnt/libreouya.swap bs=1048576 count=$size 2>/dev/null || lo_fail "dd failed (stick full or read-only?)"
-busybox mkswap $mnt/libreouya.swap >/dev/null || lo_fail "mkswap failed"
-busybox swapon $mnt/libreouya.swap || lo_fail "swapon failed (kernel may lack swap support)"
+$BB mkswap $mnt/libreouya.swap >/dev/null || lo_fail "mkswap failed"
+$BB swapon $mnt/libreouya.swap || lo_fail "swapon failed (kernel may lack swap support)"
 lo_say "swap on: $mnt/libreouya.swap"
 EOF
 		if initd_active && ask "Turn it on at every boot (init.d script)?"; then
 			f=$(mktemp "${TMPDIR:-/tmp}/libreouya-swap.XXXXXX") || die "mktemp failed"
-			printf '#!/system/bin/sh\n# libreouya swap\nsleep 20\n[ -f %s/libreouya.swap ] && busybox swapon %s/libreouya.swap\n' "$mnt" "$mnt" >"$f"
+			printf '#!/system/bin/sh\n# libreouya swap\nsleep 20\n[ -f %s/libreouya.swap ] && %s swapon %s/libreouya.swap\n' "$mnt" "$BB" "$mnt" >"$f"
 			initd_script 50libreouya-swap "$f"
 			rm -f -- "$f"
 		fi
@@ -191,8 +204,9 @@ EOF
 		mnt=$(prompt_value "Where is the USB stick mounted on the OUYA?" /mnt/usbdrive) || return 0
 		safe_value "$mnt" || die "unusual path: $mnt"
 		ask "Turn swap off and delete $mnt/libreouya.swap?" || return 0
+		find_dev_busybox || true
 		root_job "remove swap" <<EOF
-busybox swapoff $mnt/libreouya.swap 2>/dev/null
+$BB swapoff $mnt/libreouya.swap 2>/dev/null
 rm $mnt/libreouya.swap 2>/dev/null
 lo_say "swap removed"
 EOF

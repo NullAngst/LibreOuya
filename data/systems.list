@@ -1,0 +1,42 @@
+# Game systems LibreOuya knows about. One per line, fields split by |
+#
+#  1 id         folder name under the library root, also the playlist key
+#  2 label      shown in menus
+#  3 playlist   RetroArch playlist name, matches libretro's database names so
+#               RetroArch's thumbnail downloader finds box art
+#  4 exts       file extensions that count as games (lowercase, comma split)
+#  5 cores      RetroArch cores, best pick for the Tegra 3 first, comma split
+#  6 bios_need  none, optional (core has a fallback) or required
+#  7 bios       name:md5 pairs, space split, md5 - means "any copy";
+#               md5s from the libretro docs for each core
+#  8 aliases    other folder names people use for this system
+#  9 note       one line shown next to the system
+#
+# Core names are the buildbot names without _libretro_android.so. When the
+# first core is missing from the buildbot the next one is tried.
+nes|NES / Famicom|Nintendo - Nintendo Entertainment System|nes,fds,unf,unif,zip,7z|fceumm,nestopia|optional|disksys.rom:ca30b50f880eb660a320674ed365ef7a|famicom,nintendo,fds,nes-fds|Full speed. disksys.rom is only for Famicom Disk System games
+snes|SNES / Super Famicom|Nintendo - Super Nintendo Entertainment System|sfc,smc,fig,swc,bs,zip,7z|snes9x2010,snes9x2005|none|-|superfamicom,sfc,supernintendo,super-nintendo|Full speed with Snes9x 2010
+gb|Game Boy|Nintendo - Game Boy|gb,zip,7z|gambatte|none|-|gameboy,game-boy|Full speed
+gbc|Game Boy Color|Nintendo - Game Boy Color|gbc,zip,7z|gambatte|none|-|gameboycolor,game-boy-color|Full speed
+gba|Game Boy Advance|Nintendo - Game Boy Advance|gba,zip,7z|mgba,gpsp|optional|gba_bios.bin:a860e8c0b6d573d191e4ec7db1b1e4f6|gameboyadvance,game-boy-advance|Full speed for most games. Try gpsp if a game is slow
+n64|Nintendo 64|Nintendo - Nintendo 64|n64,v64,z64,zip,7z|mupen64plus_next,parallel_n64|none|-|nintendo64,nintendo-64|Light games only; the GLES3 and Vulkan cores will not run
+nds|Nintendo DS|Nintendo - Nintendo DS|nds,zip|desmume2015|optional|bios7.bin:df692a80a5b1bc90728bc3dfc76cd948 bios9.bin:a392174eb3e572fed6447e956bde4b25 firmware.bin:-|ds,nintendods,nintendo-ds|Slow in RetroArch; DraStic (bring your own APK) does better
+megadrive|Mega Drive / Genesis|Sega - Mega Drive - Genesis|md,gen,smd,bin,zip,7z|genesis_plus_gx,picodrive|none|-|genesis,md,sega-genesis,megadrive-genesis|Full speed
+mastersystem|Master System|Sega - Master System - Mark III|sms,zip,7z|genesis_plus_gx|none|-|sms,master-system|Full speed
+gamegear|Game Gear|Sega - Game Gear|gg,zip,7z|genesis_plus_gx|none|-|gg,game-gear|Full speed
+segacd|Sega CD / Mega-CD|Sega - Mega-CD - Sega CD|cue,chd,iso,m3u|genesis_plus_gx|required|bios_CD_U.bin:2efd74e3232ff260e371b99f84024f7f bios_CD_E.bin:e66fa1dc5820d254611fdcdba0662372 bios_CD_J.bin:278a9397d192149e84e820ac621a8edd|megacd,mega-cd,sega-cd|Needs the BIOS for your region
+sega32x|32X|Sega - 32X|32x,zip,7z|picodrive|none|-|32x,sega-32x|Most games full speed
+pcengine|PC Engine / TurboGrafx-16|NEC - PC Engine - TurboGrafx 16|pce,zip,7z|mednafen_pce_fast|none|-|tg16,turbografx,turbografx16,pce|Full speed
+pcenginecd|PC Engine CD / TurboGrafx-CD|NEC - PC Engine CD - TurboGrafx-CD|cue,chd,ccd,m3u|mednafen_pce_fast|required|syscard3.pce:38179df8f4ac870017db21ebcbf53114|tgcd,turbografx-cd,pcecd|Needs the System Card 3.0 BIOS
+psx|PlayStation|Sony - PlayStation|cue,chd,pbp,m3u,iso,img|pcsx_rearmed|optional|scph5501.bin:490f666e1afb15b7362b406ed1cea246 scph5500.bin:8dd7d5296a650fac7319bce665a6a53c scph5502.bin:32736f17079d0b2b7024407c39bd3050 scph1001.bin:924e392ed05558ffdb115408c263dccf scph7001.bin:1e68c231d0896b7eadcad1d7d8e76129 scph101.bin:6e3735ff4c7dc899ee98981385f6f3d0 PSXONPSP660.bin:c53ca5908936d412331790f4426c6c33|ps1,psone,playstation,playstation1|Full speed for most games. Works without a BIOS, but a real one fixes some games
+psp|PSP|Sony - PlayStation Portable|iso,cso,pbp|ppsspp|none|-|playstation-portable|Slow; 2D games and light 3D only. Standalone PPSSPP does a little better
+arcade|Arcade (FinalBurn Neo)|FBNeo - Arcade Games|zip,7z|fbneo,mame2003_plus|none|-|fbneo,fba,mame|Romsets must match the core's version
+mame2003|Arcade (MAME 2003-Plus)|MAME 2003-Plus|zip|mame2003_plus|none|-|mame2003plus,mame-2003|Needs MAME 0.78 romsets
+neogeo|Neo Geo|SNK - Neo Geo|zip,7z|fbneo|required|neogeo.zip:-|neo-geo,mvs,aes|Needs neogeo.zip in the BIOS folder or next to the games
+atari2600|Atari 2600|Atari - 2600|a26,bin,zip,7z|stella2014|none|-|2600,atari-2600,vcs|Full speed
+atari7800|Atari 7800|Atari - 7800|a78,bin,zip,7z|prosystem|optional|7800 BIOS (U).rom:0763f1ffb006ddbe32e52d497ee848ae|7800,atari-7800|Full speed
+lynx|Atari Lynx|Atari - Lynx|lnx,zip,7z|handy|required|lynxboot.img:fcd403db69f54290b51035d82f835e7b|atarilynx,atari-lynx|Needs lynxboot.img
+ngp|Neo Geo Pocket / Color|SNK - Neo Geo Pocket Color|ngp,ngc,zip,7z|mednafen_ngp|none|-|ngpc,neogeopocket,neo-geo-pocket|Full speed
+wonderswan|WonderSwan / Color|Bandai - WonderSwan Color|ws,wsc,zip,7z|mednafen_wswan|none|-|wsc,wonder-swan|Full speed
+dos|DOS|DOS|zip,dosz,exe,com,bat,conf|dosbox_pure|none|-|msdos,ms-dos,pc|Early DOS games; zip each game
+scummvm|ScummVM adventures|ScummVM|scummvm,svm|scummvm|none|-|scumm|One folder per game. Standalone ScummVM (bring your own APK) is the better fit

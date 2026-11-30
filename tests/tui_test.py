@@ -25,6 +25,23 @@ env.update(LIBREOUYA_TUI=ui, PATH=os.path.join(root, 'tests', 'fakebin') + ':' +
 for f in ('adb', 'fastboot'):
     os.chmod(os.path.join(root, 'tests', 'fakebin', f), 0o755)
 
+# Menu positions come from lib/menu.sh, so new entries do not break the walk.
+import re
+with open(os.path.join(root, 'lib', 'menu.sh')) as f:
+    MENU = re.findall(r'^\t"([^"|]+)\|([^"|]+)\|[^"]*"$', f.read(), re.M)
+
+
+def num(cmd):
+    """1-based menu number of a command."""
+    return [c for c, _ in MENU].index(cmd) + 1
+
+
+def downs(a, b):
+    """Arrow presses from item a to item b in the TUI, which also stops on
+    every section header row between them."""
+    heads = sum(1 for i in range(a, b) if MENU[i][1] != MENU[i - 1][1])
+    return (b - a) + heads
+
 if ui == 'list':
     c = pexpect.spawn('bash', [os.path.join(root, 'LibreOuya.sh')], cwd=root, env=env,
                       dimensions=(45, 110), encoding='utf-8', timeout=20)
@@ -35,7 +52,7 @@ if ui == 'list':
     c.sendline('')
     print('ok   list status, back to the list')
     c.expect('Choose a number')
-    c.sendline('28')
+    c.sendline(str(num('logcat')))
     c.expect('Ctrl.C to stop')
     c.sendcontrol('c')
     c.expect('Back to the list')
@@ -69,15 +86,14 @@ def step(pattern, keys, what):
 
 step('pick a step', '\r', 'menu shows, run status')
 step('status: finished', '\r', 'status result shown, back to menu')
-step('pick a step', DOWN * 6 + '\r', 'pick dry run toggle (item 7)')
-# 26 items and 7 section headers between item 7 and item 33 (store on)
-step('Dry run: ON', DOWN * (26 + 7) + '\r', 'dry run on, pick store on')
+step('pick a step', DOWN * downs(1, num('toggle-dry-run')) + '\r', 'pick dry run toggle')
+step('Dry run: ON', DOWN * downs(num('toggle-dry-run'), num('store on')) + '\r', 'dry run on, pick store on')
 step('Which server', '\r', 'server chooser, pick the first')
 step('OUYA_SERVER_URL=http://ouya.cweiske.de', '', 'confirm box shows the config preview')
 step('Write it to /sdcard/ouya_config.properties', LEFT + '\r', 'answer yes')
 step('Also map devs.ouya.tv', '\r', 'Enter on a question means no')
 step('Store on.*finished', '\r', 'result screen, back to menu')
-step('pick a step', DOWN * 80 + '\r', 'Quit item')
+step('pick a step', DOWN * (len(MENU) * 2 + 5) + '\r', 'Quit item')
 c.expect(pexpect.EOF)
 c.close()
 if c.exitstatus != 0:

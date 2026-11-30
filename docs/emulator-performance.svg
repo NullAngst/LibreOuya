@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="812" viewBox="0 0 1080 812" font-family="DejaVu Sans, Helvetica, Arial, sans-serif">
+<rect width="1080" height="812" fill="#ffffff"/>
+<text x="20" y="32" font-size="20" font-weight="bold" fill="#111">Expected emulator performance on the OUYA (Tegra 3, GLES 2.0)</text>
+<text x="20" y="54" font-size="13" fill="#555">Expectations, not measurements. Bars show how much of a system's library should play well.</text>
+<rect x="10" y="66" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="86" font-size="14" text-anchor="end" fill="#111">NES / Famicom</text>
+<rect x="260" y="73" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="73" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="86" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="86" font-size="12" fill="#666">FCEUmm</text>
+<text x="250" y="116" font-size="14" text-anchor="end" fill="#111">SNES / Super Famicom</text>
+<rect x="260" y="103" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="103" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="116" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="116" font-size="12" fill="#666">Snes9x 2010</text>
+<rect x="10" y="126" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="146" font-size="14" text-anchor="end" fill="#111">Game Boy / Color</text>
+<rect x="260" y="133" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="133" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="146" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="146" font-size="12" fill="#666">Gambatte</text>
+<text x="250" y="176" font-size="14" text-anchor="end" fill="#111">Mega Drive / Genesis</text>
+<rect x="260" y="163" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="163" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="176" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="176" font-size="12" fill="#666">Genesis Plus GX</text>
+<rect x="10" y="186" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="206" font-size="14" text-anchor="end" fill="#111">Master System / Game Gear</text>
+<rect x="260" y="193" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="193" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="206" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="206" font-size="12" fill="#666">Genesis Plus GX</text>
+<text x="250" y="236" font-size="14" text-anchor="end" fill="#111">PC Engine / TurboGrafx-16</text>
+<rect x="260" y="223" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="223" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="236" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="236" font-size="12" fill="#666">Beetle PCE Fast</text>
+<rect x="10" y="246" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="266" font-size="14" text-anchor="end" fill="#111">Atari 2600 / 7800 / Lynx</text>
+<rect x="260" y="253" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="253" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="266" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="266" font-size="12" fill="#666">Stella 2014, ProSystem, Handy</text>
+<text x="250" y="296" font-size="14" text-anchor="end" fill="#111">Neo Geo Pocket / WonderSwan</text>
+<rect x="260" y="283" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="283" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="296" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="296" font-size="12" fill="#666">Beetle NGP, Beetle WSwan</text>
+<rect x="10" y="306" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="326" font-size="14" text-anchor="end" fill="#111">ScummVM adventures</text>
+<rect x="260" y="313" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="313" width="300" height="16" rx="3" fill="#2e7d32"/>
+<text x="572" y="326" font-size="13" fill="#111">Full speed</text>
+<text x="775" y="326" font-size="12" fill="#666">ScummVM</text>
+<text x="250" y="356" font-size="14" text-anchor="end" fill="#111">Game Boy Advance</text>
+<rect x="260" y="343" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="343" width="240" height="16" rx="3" fill="#66a33a"/>
+<text x="572" y="356" font-size="13" fill="#111">Full speed for most games</text>
+<text x="775" y="356" font-size="12" fill="#666">mGBA (gpSP if slow)</text>
+<rect x="10" y="366" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="386" font-size="14" text-anchor="end" fill="#111">PlayStation</text>
+<rect x="260" y="373" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="373" width="240" height="16" rx="3" fill="#66a33a"/>
+<text x="572" y="386" font-size="13" fill="#111">Full speed for most games</text>
+<text x="775" y="386" font-size="12" fill="#666">PCSX ReARMed</text>
+<text x="250" y="416" font-size="14" text-anchor="end" fill="#111">Sega CD / 32X</text>
+<rect x="260" y="403" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="403" width="240" height="16" rx="3" fill="#66a33a"/>
+<text x="572" y="416" font-size="13" fill="#111">Full speed for most games</text>
+<text x="775" y="416" font-size="12" fill="#666">Genesis Plus GX, PicoDrive</text>
+<rect x="10" y="426" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="446" font-size="14" text-anchor="end" fill="#111">PC Engine CD</text>
+<rect x="260" y="433" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="433" width="240" height="16" rx="3" fill="#66a33a"/>
+<text x="572" y="446" font-size="13" fill="#111">Full speed for most games</text>
+<text x="775" y="446" font-size="12" fill="#666">Beetle PCE Fast</text>
+<text x="250" y="476" font-size="14" text-anchor="end" fill="#111">Arcade / Neo Geo</text>
+<rect x="260" y="463" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="463" width="240" height="16" rx="3" fill="#66a33a"/>
+<text x="572" y="476" font-size="13" fill="#111">Full speed for most games</text>
+<text x="775" y="476" font-size="12" fill="#666">FinalBurn Neo, MAME 2003-Plus</text>
+<rect x="10" y="486" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="506" font-size="14" text-anchor="end" fill="#111">DOS</text>
+<rect x="260" y="493" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="493" width="180" height="16" rx="3" fill="#c0a000"/>
+<text x="572" y="506" font-size="13" fill="#111">Playable, lighter games</text>
+<text x="775" y="506" font-size="12" fill="#666">DOSBox Pure</text>
+<text x="250" y="536" font-size="14" text-anchor="end" fill="#111">Nintendo 64</text>
+<rect x="260" y="523" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="523" width="120" height="16" rx="3" fill="#e07b1f"/>
+<text x="572" y="536" font-size="13" fill="#111">Slow, a few games playable</text>
+<text x="775" y="536" font-size="12" fill="#666">Mupen64Plus-Next</text>
+<rect x="10" y="546" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="566" font-size="14" text-anchor="end" fill="#111">Nintendo DS</text>
+<rect x="260" y="553" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="553" width="120" height="16" rx="3" fill="#e07b1f"/>
+<text x="572" y="566" font-size="13" fill="#111">Slow, a few games playable</text>
+<text x="775" y="566" font-size="12" fill="#666">DraStic (DeSmuME 2015 slower)</text>
+<text x="250" y="596" font-size="14" text-anchor="end" fill="#111">PSP</text>
+<rect x="260" y="583" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="583" width="120" height="16" rx="3" fill="#e07b1f"/>
+<text x="572" y="596" font-size="13" fill="#111">Slow, a few games playable</text>
+<text x="775" y="596" font-size="12" fill="#666">PPSSPP 1.19</text>
+<rect x="10" y="606" width="1060" height="30" fill="#f4f4f4"/>
+<text x="250" y="626" font-size="14" text-anchor="end" fill="#111">Dreamcast</text>
+<rect x="260" y="613" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<rect x="260" y="613" width="60" height="16" rx="3" fill="#c62828"/>
+<text x="572" y="626" font-size="13" fill="#111">Not worth it</text>
+<text x="775" y="626" font-size="12" fill="#666">Flycast needs GLES 3.0</text>
+<text x="250" y="656" font-size="14" text-anchor="end" fill="#111">GameCube / Wii</text>
+<rect x="260" y="643" width="300" height="16" rx="3" fill="#e2e2e2"/>
+<text x="572" y="656" font-size="13" fill="#111">Not possible</text>
+<text x="775" y="656" font-size="12" fill="#666">no emulator for this GPU</text>
+<text x="20" y="700" font-size="13" font-weight="bold" fill="#111">Scale</text>
+<rect x="20" y="712" width="14" height="14" rx="2" fill="#2e7d32"/>
+<text x="40" y="724" font-size="13" fill="#111">Full speed</text>
+<rect x="310" y="712" width="14" height="14" rx="2" fill="#66a33a"/>
+<text x="330" y="724" font-size="13" fill="#111">Full speed for most games</text>
+<rect x="600" y="712" width="14" height="14" rx="2" fill="#c0a000"/>
+<text x="620" y="724" font-size="13" fill="#111">Playable, lighter games</text>
+<rect x="20" y="736" width="14" height="14" rx="2" fill="#e07b1f"/>
+<text x="40" y="748" font-size="13" fill="#111">Slow, a few games playable</text>
+<rect x="310" y="736" width="14" height="14" rx="2" fill="#c62828"/>
+<text x="330" y="748" font-size="13" fill="#111">Not worth it</text>
+<rect x="600" y="736" width="14" height="14" rx="2" fill="#7a7a7a"/>
+<text x="620" y="748" font-size="13" fill="#111">Not possible</text>
+</svg>

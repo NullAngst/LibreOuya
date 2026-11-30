@@ -1,0 +1,4 @@
+# Terminal and file transfer, so you can manage the OUYA without a cable
+# Format: fdroid <package>[|<fallback package>...] <label>
+fdroid jackpal.androidterm Terminal Emulator (a local shell on the TV)
+fdroid org.primftpd primitive ftpd (FTP/SFTP server to copy games over Wi-Fi)
