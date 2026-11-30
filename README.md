@@ -113,7 +113,8 @@ Logs of every run, including every command and every answer you gave, land in `~
 | `bundle [NAME]` | F-Droid sets; no name lists them |
 | `certs status\|update\|restore` | Root certificates Android 4.1 lacks |
 | `emulation` | Guided games setup, start to finish |
-| `library setup\|status\|sync DIR [SYSTEM]\|bios DIR\|configure\|playlists\|systems` | The game library |
+| `library prep-usb DIR`, `library check-usb DIR` | On the PC: make a USB drive's `ROMs` folders, check what's been copied onto it |
+| `library setup\|status\|sync DIR [SYSTEM]\|bios DIR\|configure\|playlists\|systems` | The game library on the OUYA |
 | `retroarch`, `cores [SYSTEM...]`, `emulators` | RetroArch, its cores, standalone emulators |
 | `saves backup\|restore`, `console on\|off` | Saves to and from the PC, RetroArch at boot |
 | `push-roms DIR SYSTEM`, `push-bios DIR` | Short forms of `library sync` and `library bios` |
@@ -167,7 +168,7 @@ What it can't fix: Android 4.1 leaves TLS 1.2 off by default, so some older apps
 
 ### The game library
 
-`library setup` lists internal storage and any USB drive the OUYA has mounted, with free space, and makes one folder per system plus a `bios` folder under the one you pick, for example `/mnt/usbdrive/Games/snes`. The choice is saved on the OUYA in `/sdcard/libreouya/library.conf`, so every other step knows where the games are. The OUYA has about 5 GB free inside, so for anything past the 8 and 16-bit systems, use a USB drive (see "Using a USB drive for games" below for what to buy and how to format it).
+`library setup` lists internal storage and any USB drive the OUYA has mounted, with free space, and makes one folder per system plus a `bios` folder under the one you pick, for example `/mnt/usbdrive/ROMs/snes`. The choice is saved on the OUYA in `/sdcard/libreouya/library.conf`, so every other step knows where the games are. The OUYA has about 5 GB free inside, so for anything past the 8 and 16-bit systems, use a USB drive (see "Using a USB drive for games" below for what to buy and how to format it).
 
 If adb can't write to the drive (some firmwares mount USB for the system user only), LibreOuya notices and copies through root instead. Slower, same result.
 
@@ -191,7 +192,7 @@ Skip no-name drives from marketplaces: fake-capacity drives are common, and they
 
 FAT32 caps single files at 4 GB. Almost nothing on this list goes past that. Convert CD games to CHD (`chdman` from MAME) and PSP games to CSO to save space; PCSX ReARMed, Genesis Plus GX, Beetle PCE Fast and PPSSPP all read those directly.
 
-Setting it up:
+Setting it up, the way I'd do it: prep and fill the drive on the PC, then hand it to the OUYA. No games go over the network or the cable, and nothing has to be online except the OUYA fetching its apps.
 
 1. Find the drive on your PC. I'm on Kubuntu, so in my case that's `lsblk -o NAME,SIZE,MODEL,TRAN`, and the drive shows up as `sdb` or similar with `TRAN` = `usb`. It depends on your system; `sudo fdisk -l` works too.
 2. Format it. THIS ERASES THE WHOLE DRIVE, SO TRIPLE-CHECK THE DEVICE NAME. Replace `sdX` with yours:
@@ -203,11 +204,25 @@ Setting it up:
    ```
 
    `mkfs.vfat` comes from `dosfstools`, or whichever package your distro calls it. It formats drives over 32 GB as FAT32 just fine; that limit is only in Windows' format dialog.
-3. Plug it into the OUYA's USB port. If you also need the keyboard plugged in, use a hub (a powered one for hard drives).
-4. `./LibreOuya.sh library setup`. The drive shows up in the list with its mount point (`/mnt/usbdrive` on stock firmware) and free space. Pick it, keep the suggested `Games` folder or name your own, and say yes to creating the system folders.
-5. `./LibreOuya.sh library sync ~/roms`, then `library configure` and `library playlists`, or `emulation` for all of it.
+3. Unplug and replug it so your desktop mounts it (Kubuntu puts it at `/media/<you>/OUYAGAMES`), then prep it:
 
-You can also fill the drive on your PC instead: once `library setup` has made the folders, plug the drive into your PC, copy games into `Games/<system>`, plug it back into the OUYA and run `library playlists`. Copying on the PC is faster than adb for big sets.
+   ```
+   ./LibreOuya.sh library prep-usb /media/<you>/OUYAGAMES
+   ```
+
+   That makes a `ROMs` folder in the drive's root with a folder for every system LibreOuya supports (`nes`, `snes`, `gb`, `gbc`, `gba`, `n64`, `nds`, `megadrive`, `mastersystem`, `gamegear`, `segacd`, `sega32x`, `pcengine`, `pcenginecd`, `psx`, `psp`, `arcade`, `mame2003`, `neogeo`, `atari2600`, `atari7800`, `lynx`, `ngp`, `wonderswan`, `dos`, `scummvm`) plus `bios`. Each folder gets a `README.txt` saying which file types go there, which emulator runs them and which BIOS files that system wants. No OUYA needed for this step. Running it again later adds any missing folders and leaves your games alone.
+4. Copy your games into their folders with any file manager, and BIOS files into `ROMs/bios`.
+5. Check the drive before it leaves the PC:
+
+   ```
+   ./LibreOuya.sh library check-usb /media/<you>/OUYAGAMES
+   ```
+
+   It counts games per system, flags files RetroArch won't list (wrong extension, or sitting loose in `ROMs` instead of a system folder), checks BIOS files against known md5s, and warns about systems that have games but are missing a BIOS they need. It changes nothing.
+6. Eject the drive properly (your file manager's eject, or `sync` then `umount`), and plug it into the OUYA's USB port. If you also need the keyboard plugged in, use a hub (a powered one for hard drives).
+7. `./LibreOuya.sh emulation` and say yes to the steps. Step 1 finds the prepared drive and offers it first; steps 6 and 7 (copying games and BIOS over the cable) can be skipped, since they're already on the drive. Or run the pieces yourself: `library setup`, `library configure`, `cores`, `library playlists`.
+
+Adding games later: plug the drive back into the PC, copy them into their folders, run `library check-usb`, plug it back into the OUYA, and run `./LibreOuya.sh library playlists` so they show up in RetroArch's playlists. `library sync ~/roms` over the cable also works for a handful of games.
 
 Quit RetroArch before you unplug the drive, and plug it back into the same port before starting RetroArch, or its playlists point at games that aren't there.
 
@@ -230,6 +245,8 @@ Dump BIOS files from hardware you own.
 `retroarch` installs the F-Droid build (hash checked against F-Droid's index; still supports Android 4.1 as of 1.22) or libretro's latest stable 32-bit build (no published hash, so it shows you one and asks).
 
 `library configure` then rewrites RetroArch's settings so it opens games from the library and finds BIOS files in its `bios` folder, keeps saves and states on internal storage in `/sdcard/RetroArch` (so pulling the USB drive doesn't eat your saves), and turns on controller autodetection. It offers the settings that matter on a Tegra 3 (threaded video on; rewind, run-ahead and shaders off) and a menu style: ozone looks best on a TV, rgui is the fastest. RetroArch has to have run once so its settings file exists; the step offers to start it on the TV for you. The settings file is copied to `/sdcard/libreouya/backup/retroarch.cfg.orig` first.
+
+It also asks whether the TV is a plasma (or OLED). Say yes and it turns on RetroArch's menu screensaver after 2 minutes of no input, a black screen, so a menu left up doesn't burn into the panel. It only runs while the menu is up, so if you step away mid-game, open RetroArch's quick menu and let it kick in.
 
 PPSSPP gets its start folder set to the library's `psp` folder the same way, once it has been opened once.
 

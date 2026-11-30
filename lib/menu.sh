@@ -19,7 +19,9 @@ LO_MENU=(
 	"root|Root|Root (Superuser su and app)"
 	"unroot|Root|Unroot (put the original su back)"
 	"emulation|Games and emulators|Guided emulation setup, start to finish"
-	"library setup|Games and emulators|Set up the game library (internal or USB drive)"
+	"library prep-usb|Games and emulators|Prepare a USB drive on this PC (ROMs folder per system)"
+	"library check-usb|Games and emulators|Check a USB drive on this PC (games, BIOS files)"
+	"library setup|Games and emulators|Set up the game library on the OUYA (internal or USB)"
 	"library status|Games and emulators|What is in the library"
 	"library sync|Games and emulators|Copy games from this PC (new and changed only)"
 	"library bios|Games and emulators|Check and copy BIOS files"
@@ -149,6 +151,11 @@ menu_action() {
 		[ -n "$a" ] || return 0
 		b=$(prompt_value "System for that folder (empty if it has a subfolder per system; library systems lists them)" '') || return 0
 		if [ -n "$b" ]; then library_sync "$a" "$b"; else library_sync "$a"; fi
+		;;
+	"library prep-usb" | "library check-usb")
+		a=$(prompt_value "The USB drive's folder on this PC (Kubuntu mounts it like /media/<you>/<label>)" '') || return 0
+		[ -n "$a" ] || return 0
+		if [ "$cmd" = "library prep-usb" ]; then library_prep "$a"; else library_check_usb "$a"; fi
 		;;
 	"library bios")
 		a=$(prompt_value "Folder of BIOS files on this PC" '') || return 0

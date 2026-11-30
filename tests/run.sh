@@ -164,6 +164,41 @@ check "alpine: picks the minirootfs" "alpine-minirootfs-3.22.2-armv7.tar.gz bbb"
 y=$(printf -- '-\n  flavor: alpine-minirootfs\n  file: last.tar.gz\n  sha256: zzz\n')
 check "alpine: entry at the end" "last.tar.gz zzz" "$(printf '%s\n' "$y" | alpine_pick)"
 
+# ---- preparing a USB drive on the PC
+usb=$T_TMP/usb
+mkdir -p "$usb"
+(ask() { return 0; }; library_prep "$usb" >/dev/null 2>&1)
+check "prep-usb: ROMs folder with a folder per system" "$(sys_ids | wc -l | tr -d ' ')" "$(for d in "$usb"/ROMs/*/; do basename -- "$d"; done | grep -cvx bios)"
+r=0; [ -f "$usb/ROMs/.libreouya" ] && [ -f "$usb/ROMs/bios/README.txt" ] && [ -f "$usb/ROMs/README.txt" ] || r=1
+check "prep-usb: marker and README files" 0 "$r"
+r=0; grep -q 'bios_CD_U.bin' "$usb/ROMs/segacd/README.txt" && grep -q 'File types: cue, chd' "$usb/ROMs/segacd/README.txt" || r=1
+check "prep-usb: system README names file types and BIOS" 0 "$r"
+r=0; grep -q '7800 BIOS (U).rom' "$usb/ROMs/bios/README.txt" || r=1
+check "prep-usb: bios README lists every BIOS" 0 "$r"
+check "usb_root: drive path" "$usb/ROMs" "$(usb_root "$usb")"
+check "usb_root: ROMs path" "$usb/ROMs" "$(usb_root "$usb/ROMs/")"
+printf 'x' >"$usb/ROMs/snes/Game One.sfc"
+printf 'x' >"$usb/ROMs/snes/notes.doc"
+printf 'x' >"$usb/ROMs/segacd/Game.cue"
+printf 'x' >"$usb/ROMs/stray.nes"
+out=$(library_check_usb "$usb" 2>&1)
+case $out in *'snes'*'1  SNES'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: counts games" 0 "$r"
+case $out in *'notes.doc'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: flags files RetroArch will not list" 0 "$r"
+case $out in *'stray.nes sits in ROMs'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: flags games outside a system folder" 0 "$r"
+case $out in *'Sega CD / Mega-CD needs a BIOS'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: missing required BIOS" 0 "$r"
+printf 'x' >"$usb/ROMs/bios/bios_CD_U.bin"
+out=$(library_check_usb "$usb" 2>&1)
+case $out in *'Sega CD / Mega-CD needs a BIOS'*) r=1 ;; *) r=0 ;; esac
+check "check-usb: BIOS present silences the warning" 0 "$r"
+case $out in *'!! bios_CD_U.bin'*) r=0 ;; *) r=1 ;; esac
+check "check-usb: wrong BIOS md5 reported" 0 "$r"
+(ask() { return 0; }; library_prep "$usb" >/dev/null 2>&1)
+check "prep-usb again leaves games alone" x "$(cat "$usb/ROMs/snes/Game One.sfc")"
+
 # ---- Alpine folder safety
 for v in /data/local/libreouya/linux/rootfs /mnt/usbdrive/alpine/rootfs; do
 	r=0; linux_path_ok "$v" || r=1; check "linux path ok: $v" 0 "$r"
@@ -242,7 +277,7 @@ FAKE_ROM=cm11 bash "$T_ROOT/LibreOuya.sh" root </dev/null >/dev/null 2>&1 || tru
 if grep -q 'su.new' "$FAKE_ADB_LOG"; then r=1; else r=0; fi
 check "root keeps a custom ROM's su without a yes" 0 "$r"
 out=$(FAKE_RA=1 FAKE_LIB=1 bash "$T_ROOT/LibreOuya.sh" library status </dev/null 2>&1) || true
-case $out in *'Game library: /mnt/usbdrive/Games'*'27.8 GB'*) r=0 ;; *) r=1 ;; esac
+case $out in *'Game library: /mnt/usbdrive/ROMs'*'27.8 GB'*) r=0 ;; *) r=1 ;; esac
 check "library status reads the saved library" 0 "$r"
 : >"$FAKE_ADB_LOG"
 out=$(bash "$T_ROOT/LibreOuya.sh" library status </dev/null 2>&1) || true

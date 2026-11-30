@@ -5,6 +5,8 @@
 
 LO_SYSTEMS_FILE=$LO_ROOT/data/systems.list
 LO_LIB_CONF=$LO_DEV_SD/library.conf
+LO_LIB_DIRNAME=ROMs
+LO_LIB_MARK=.libreouya
 LO_RA_DIR=/sdcard/RetroArch
 LO_LIB_ROOT=''
 LO_LIB_WRITE=''
@@ -167,27 +169,38 @@ lib_put_tree() {
 }
 
 library_setup() {
-	local drives line mp fs opts=() pick base root free test sys
+	local drives mp fs opts=() prepped=() pick base root free test sys prep=0
 	need_ouya
 	heading "Game library"
 	say "One folder per system (nes, snes, psx, ...) plus a bios folder. RetroArch, PPSSPP and the"
 	say "playlists all point at it. A USB drive is the way to go for big collections: the OUYA has"
 	say "about 5 GB free inside, and a USB stick or drive formatted FAT32 just works."
-	free=$(dev_free /sdcard)
-	opts+=("internal storage (/sdcard, $(human_bytes "${free:-0}") free)")
 	drives=$({ dsh mount || true; } | storage_parse_mounts)
 	while IFS=' ' read -r mp fs; do
 		[ -n "$mp" ] || continue
 		free=$(dev_free "$mp")
-		opts+=("$mp ($fs, $(human_bytes "${free:-0}") free)")
+		# A drive prepared on the PC (library prep-usb) goes to the top of the list.
+		if { dsh "ls $mp/$LO_LIB_DIRNAME/$LO_LIB_MARK 2>/dev/null" || true; } | grep -q "$LO_LIB_MARK"; then
+			prepped+=("$mp/$LO_LIB_DIRNAME (prepared on a PC, $fs, $(human_bytes "${free:-0}") free)")
+		else
+			opts+=("$mp ($fs, $(human_bytes "${free:-0}") free)")
+		fi
 	done <<<"$drives"
+	free=$(dev_free /sdcard)
+	opts=("${prepped[@]}" "${opts[@]}" "internal storage (/sdcard, $(human_bytes "${free:-0}") free)")
 	[ -n "$drives" ] || say "No USB drive found. Plug one in and run this again to use it."
+	[ "${#prepped[@]}" -gt 0 ] && ok "Found a USB drive prepared with ./LibreOuya.sh library prep-usb."
 	pick=$(choose "Where should the games live?" "${opts[@]}") || return 0
 	case $pick in
 	internal*) base=/sdcard ;;
+	*'prepared on a PC'*) base=${pick%% *} prep=1 ;;
 	*) base=${pick%% *} ;;
 	esac
-	root=$(prompt_value "Library folder" "$base/Games") || return 0
+	if [ "$prep" = 1 ]; then
+		root=$base
+	else
+		root=$(prompt_value "Library folder" "$base/$LO_LIB_DIRNAME") || return 0
+	fi
 	root=${root%/}
 	safe_value "$root" || die "keep the folder name to letters, digits and . _ - / (no spaces)"
 	case $pick in
@@ -203,7 +216,11 @@ library_setup() {
 		;;
 	esac
 	LO_LIB_ROOT=$root
-	ask "Create $root with a folder per system and $root/bios?" || return 0
+	if [ "$prep" = 1 ]; then
+		ask "Use $root as the library (folders the PC made stay as they are, missing ones are added)?" || return 0
+	else
+		ask "Create $root with a folder per system and $root/bios?" || return 0
+	fi
 	{
 		printf 'mkdir -p %s/bios' "$root"
 		while IFS= read -r sys; do
@@ -216,7 +233,175 @@ library_setup() {
 	act_q adb_dev shell "mkdir -p $LO_DEV_SD"
 	dpush "$LO_RUN/library.conf" "$LO_LIB_CONF" || return 1
 	ok "Library: $root (settings saved to $LO_LIB_CONF)"
-	say "Next: ./LibreOuya.sh library sync <folder on this PC>, then library configure."
+	if [ "$prep" = 1 ]; then
+		say "Next: ./LibreOuya.sh library configure, cores, then library playlists for the games on the drive."
+	else
+		say "Next: ./LibreOuya.sh library sync <folder on this PC>, then library configure."
+	fi
+}
+
+# ---- preparing a USB drive on the PC -------------------------------------------
+# No OUYA needed: make the ROMs folder layout on a drive mounted on this PC, so
+# games can be copied in with any file manager before the drive ever sees the
+# OUYA. library setup on the OUYA recognises the drive by its marker file.
+
+# bios_names <bios field> : one BIOS file name per line.
+bios_names() {
+	printf '%s\n' "$1" | awk '{ while (match($0, /:[0-9a-f-]+( |$)/)) { print substr($0, 1, RSTART - 1); $0 = substr($0, RSTART + RLENGTH) } }'
+}
+
+# sys_readme <system> : the README.txt that goes in a system's folder.
+sys_readme() {
+	local n
+	sys_get "$1"
+	printf '%s games go in this folder.\n\n' "$S_LABEL"
+	printf 'File types: %s\n' "$(printf '%s' "$S_EXTS" | sed 's/,/, /g')"
+	printf 'Emulator: RetroArch, %s core' "${S_CORES%%,*}"
+	case $1 in
+	psp) printf ' (or standalone PPSSPP)' ;;
+	nds) printf ' (DraStic, if you install it, is much faster)' ;;
+	n64) printf ' (or standalone Mupen64Plus AE)' ;;
+	scummvm) printf ' (or standalone ScummVM; one folder per game)' ;;
+	esac
+	printf '\n'
+	case $S_BIOS_NEED in
+	required)
+		printf 'BIOS needed in the bios folder (one of these, for your region):\n'
+		bios_names "$S_BIOS" | while IFS= read -r n; do printf '  %s\n' "$n"; done
+		;;
+	optional)
+		printf 'BIOS optional, in the bios folder:\n'
+		bios_names "$S_BIOS" | while IFS= read -r n; do printf '  %s\n' "$n"; done
+		;;
+	esac
+	case $1 in
+	psx | segacd | pcenginecd) printf 'Keep each .cue next to its .bin tracks, or use .chd, which is one smaller file.\n' ;;
+	esac
+	printf 'Note: %s\n\n' "$S_NOTE"
+	printf 'Only put games here that you own. Subfolders are fine for multi-file games.\n'
+}
+
+bios_readme() {
+	local sys n
+	printf 'BIOS files for every system go in this folder, all together, no subfolders.\n'
+	printf 'Dump them from hardware you own. Names must match exactly.\n\n'
+	while IFS= read -r sys; do
+		sys_get "$sys"
+		[ "$S_BIOS_NEED" = none ] && continue
+		printf '%s (%s):\n' "$S_LABEL" "$S_BIOS_NEED"
+		bios_names "$S_BIOS" | while IFS= read -r n; do printf '  %s\n' "$n"; done
+	done < <(sys_ids)
+	printf '\nCheck them from your PC with: ./LibreOuya.sh library check-usb <drive>\n'
+}
+
+top_readme() {
+	printf 'LibreOuya game library\n\n'
+	printf 'Put each game in the folder for its system (nes, snes, psx, ...), and BIOS files in bios.\n'
+	printf 'Each folder has a README.txt saying what goes there.\n\n'
+	printf 'Then plug this drive into the OUYA and run ./LibreOuya.sh emulation (or library setup,\n'
+	printf 'library configure, cores and library playlists). Setup finds this folder by itself.\n'
+	printf 'After adding more games later, run ./LibreOuya.sh library playlists again.\n\n'
+	printf 'Do not rename the system folders; RetroArch playlists are built from them.\n'
+}
+
+# usb_root <dir> : the ROMs folder for a drive path, or the path itself when it
+# already is one.
+usb_root() {
+	local d=${1%/}
+	if [ -d "$d/$LO_LIB_DIRNAME" ]; then
+		printf '%s\n' "$d/$LO_LIB_DIRNAME"
+	elif [ "$(basename -- "$d")" = "$LO_LIB_DIRNAME" ] || [ -f "$d/$LO_LIB_MARK" ]; then
+		printf '%s\n' "$d"
+	else
+		printf '%s\n' "$d/$LO_LIB_DIRNAME"
+	fi
+}
+
+library_prep() {
+	local dir=${1:-} root fstype sys
+	[ -d "$dir" ] || die "usage: LibreOuya.sh library prep-usb <the USB drive's folder on this PC, e.g. /media/you/OUYAGAMES>"
+	heading "Prepare a USB drive for the OUYA"
+	if command -v findmnt >/dev/null 2>&1; then
+		fstype=$(findmnt -n -o FSTYPE --target "$dir" 2>/dev/null) || fstype=''
+		case $fstype in
+		vfat | msdos) ok "$dir is FAT32" ;;
+		'') ;;
+		*) warn "$dir is on $fstype. The OUYA reliably mounts FAT32; see the README's USB section to format it" ;;
+		esac
+	fi
+	[ -w "$dir" ] || die "cannot write to $dir (mounted read-only, or not your user's?)"
+	root=$(usb_root "$dir")
+	if [ -d "$root" ]; then
+		say "$root is already there: missing folders are added and the README.txt files refreshed."
+		say "Games already in it are not touched."
+	else
+		say "Makes $root with a folder per system, a bios folder, and a README.txt in each"
+		say "saying which file types, emulator and BIOS files go there."
+	fi
+	ask "Go ahead?" || return 0
+	if [ "$LO_DRY" = 1 ]; then
+		say "(dry run: would create $root, $root/bios and $(sys_ids | wc -l | tr -d ' ') system folders)"
+		return 0
+	fi
+	mkdir -p -- "$root/bios" || die "could not create $root"
+	top_readme >"$root/README.txt"
+	bios_readme >"$root/bios/README.txt"
+	printf 'LibreOuya game library\n' >"$root/$LO_LIB_MARK"
+	while IFS= read -r sys; do
+		mkdir -p -- "$root/$sys"
+		sys_readme "$sys" >"$root/$sys/README.txt"
+	done < <(sys_ids)
+	ok "Ready: $root with $(sys_ids | wc -l | tr -d ' ') system folders and bios."
+	say "Copy your games into it, then check them with: ./LibreOuya.sh library check-usb $dir"
+	say "Safely remove the drive before unplugging it (sync, or your file manager's eject)."
+}
+
+# library_check_usb <drive or ROMs folder on this PC> : games per system,
+# files in the wrong place, BIOS check, missing required BIOS. Changes nothing.
+library_check_usb() {
+	local dir=${1:-} root sys f name games other ex total=0 bios_here
+	[ -d "$dir" ] || die "usage: LibreOuya.sh library check-usb <the USB drive's folder on this PC>"
+	root=$(usb_root "$dir")
+	[ -d "$root" ] || die "no $LO_LIB_DIRNAME folder in $dir; run: ./LibreOuya.sh library prep-usb $dir"
+	heading "Check $root"
+	for f in "$root"/*; do
+		[ -f "$f" ] || continue
+		case $(basename -- "$f") in README.txt) continue ;; esac
+		warn "$(basename -- "$f") sits in $LO_LIB_DIRNAME itself; move it into its system's folder"
+	done
+	bios_here=$(for f in "$root"/bios/*; do [ -f "$f" ] && basename -- "$f"; done)
+	while IFS= read -r sys; do
+		sys_get "$sys"
+		[ -d "$root/$sys" ] || { warn "folder $sys is missing (library prep-usb adds it)"; continue; }
+		games=0 other=0 ex=''
+		for f in "$root/$sys"/*; do
+			[ -e "$f" ] || continue
+			name=$(basename -- "$f")
+			case $name in README.txt | .*) continue ;; esac
+			if [ -d "$f" ] || ext_ok "$name" "$S_EXTS"; then
+				games=$((games + 1))
+			else
+				other=$((other + 1))
+				[ -n "$ex" ] || ex=$name
+			fi
+		done
+		[ "$games" -gt 0 ] || [ "$other" -gt 0 ] || continue
+		total=$((total + games))
+		say "  $(printf '%-13s %5d' "$sys" "$games")  $S_LABEL"
+		case $sys in
+		psx | segacd | pcenginecd) [ "$other" -gt 0 ] && say "                       plus $other track/other file(s), fine for .bin tracks next to .cue sheets" ;;
+		*) [ "$other" -gt 0 ] && warn "$sys: $other file(s) RetroArch will not list, like $ex (types: $S_EXTS)" ;;
+		esac
+		if [ "$games" -gt 0 ] && [ "$S_BIOS_NEED" = required ] &&
+			! printf '%s\n' "$bios_here" | grep -qxF -f <(bios_names "$S_BIOS"); then
+			warn "$S_LABEL needs a BIOS in bios/: $(bios_names "$S_BIOS" | tr '\n' ' ')"
+		fi
+	done < <(sys_ids)
+	say "Games: $total"
+	if [ -n "$(printf '%s' "$bios_here" | grep -vxF README.txt)" ]; then
+		say "BIOS files:"
+		bios_check "$root/bios"
+	fi
 }
 
 # One device call that lists every system folder:
@@ -244,6 +429,7 @@ library_status() {
 		END { for (i = 1; i <= n; i++) { s = ord[i]; if (c[s]) printf "    %-13s %5d  %s\n", s, c[s], lab[s] } }
 	' | say_lines ''
 	say "Empty systems are not listed. BIOS folder: $LO_LIB_ROOT/bios"
+	bios_missing
 }
 
 # Remote listing of one folder as "size<TAB>name" (dirs get size -).
@@ -379,8 +565,10 @@ bios_table() {
 bios_check() {
 	local dir=$1 f name md5 want lab need found
 	BIOS_OK=()
-	while IFS= read -r f; do
+	for f in "$dir"/*; do
+		[ -f "$f" ] || continue
 		name=$(basename -- "$f")
+		case $name in README.txt | .*) continue ;; esac
 		md5=$(md5_of "$f")
 		found=$(bios_table | awk -F '\t' -v n="$name" 'tolower($1) == tolower(n)')
 		if [ -z "$found" ]; then
@@ -396,7 +584,7 @@ bios_check() {
 			say "  !! $name ($lab): md5 $md5, expected $want. RetroArch may reject it; a bad dump is the usual cause"
 			BIOS_OK+=("$f")
 		fi
-	done < <(find "$dir" -maxdepth 1 -type f | sort)
+	done
 }
 
 library_bios() {
@@ -426,7 +614,7 @@ bios_missing() {
 		[ "$S_BIOS_NEED" = required ] || continue
 		n=$(printf '%s\n' "$listing" | awk -v s="$sys" '/^== / { c = ($2 == s); next } c && NF' | wc -l | tr -d ' ')
 		[ "$n" -gt 0 ] || continue
-		printf '%s\n' "$S_BIOS" | awk '{ while (match($0, /:[0-9a-f-]+( |$)/)) { print substr($0, 1, RSTART - 1); $0 = substr($0, RSTART + RLENGTH) } }' >"$LO_RUN/want"
+		bios_names "$S_BIOS" >"$LO_RUN/want"
 		if ! printf '%s\n' "$bios_list" | grep -qxFf "$LO_RUN/want"; then
 			warn "$S_LABEL has $n game(s) but none of its BIOS files ($(tr '\n' ' ' <"$LO_RUN/want")) are in $LO_LIB_ROOT/bios"
 		fi
@@ -573,6 +761,14 @@ library_configure() {
 				changes=$((changes + 1))
 			done < <(ra_perf_plan)
 		fi
+		if ask "Is the TV a plasma (or OLED)? Turns on RetroArch's menu screensaver after 2 minutes to avoid burn-in"; then
+			for k in "menu_screensaver_timeout 120" "menu_screensaver_animation 0"; do
+				[ "$(cfg_get "$local_cfg" "${k%% *}")" = "${k#* }" ] && continue
+				say "    ${k%% *} -> ${k#* }"
+				cfg_set "$local_cfg" "${k%% *}" "${k#* }"
+				changes=$((changes + 1))
+			done
+		fi
 		menu=$(choose "RetroArch menu style?" \
 			"keep what it has" \
 			"ozone (clean, made for TVs)" \
@@ -707,6 +903,8 @@ cmd_library() {
 	[ "$#" -gt 0 ] && shift
 	case $action in
 	setup) library_setup ;;
+	prep-usb) library_prep "$@" ;;
+	check-usb) library_check_usb "$@" ;;
 	status) library_status ;;
 	sync) library_sync "$@" ;;
 	bios) library_bios "$@" ;;
@@ -719,7 +917,7 @@ cmd_library() {
 			say "  $(printf '%-13s' "$s") $S_LABEL: $S_NOTE"
 		done < <(sys_ids)
 		;;
-	*) die "usage: LibreOuya.sh library setup|status|sync DIR [SYSTEM]|bios DIR|configure|playlists|systems" ;;
+	*) die "usage: LibreOuya.sh library setup|prep-usb DIR|check-usb DIR|status|sync DIR [SYSTEM]|bios DIR|configure|playlists|systems" ;;
 	esac
 }
 

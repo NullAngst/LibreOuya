@@ -3,7 +3,8 @@
 # including the CRLF line endings and missing exit codes of Android 4.1.
 # FAKE_ROM=cm11   answer like CyanogenMod 11 (API 19) instead
 # FAKE_RA=1       RetroArch (com.retroarch) is installed
-# FAKE_LIB=1      a game library is set up on /mnt/usbdrive/Games
+# FAKE_LIB=1      a game library is set up on /mnt/usbdrive/ROMs
+# FAKE_PREP=1     the USB drive was prepared on a PC (ROMs/.libreouya)
 set -u
 [ "${1:-}" = -s ] && shift 2
 crlf() { printf '%s\r\n' "$@"; }
@@ -26,7 +27,8 @@ if [ "${FAKE_ROM:-}" = cm11 ]; then
 fi
 case $cmd in
 *'pm path com.retroarch'*) [ "${FAKE_RA:-}" = 1 ] && crlf 'package:/data/app/com.retroarch-1.apk' ;;
-*'cat /sdcard/libreouya/library.conf'*) [ "${FAKE_LIB:-}" = 1 ] && crlf 'LIB_ROOT=/mnt/usbdrive/Games' 'LIB_WRITE=adb' ;;
+*'cat /sdcard/libreouya/library.conf'*) [ "${FAKE_LIB:-}" = 1 ] && crlf 'LIB_ROOT=/mnt/usbdrive/ROMs' 'LIB_WRITE=adb' ;;
+*'ls /mnt/usbdrive/ROMs/.libreouya'*) [ "${FAKE_PREP:-}" = 1 ] && crlf '/mnt/usbdrive/ROMs/.libreouya' ;;
 *'pm path'*) ;;
 *'ls /sdcard/Android/data/com.retroarch/files/retroarch.cfg'*) [ "${FAKE_RA:-}" = 1 ] && crlf '/sdcard/Android/data/com.retroarch/files/retroarch.cfg' ;;
 *' mount'* | mount*) crlf 'rootfs / rootfs ro 0 0' '/dev/block/platform/sdhci-tegra.3/by-name/APP /system ext4 ro 0 0' '/dev/fuse /mnt/sdcard fuse rw,nosuid 0 0' '/dev/block/vold/8:1 /mnt/usbdrive vfat rw,dirsync 0 0' ;;

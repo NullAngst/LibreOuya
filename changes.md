@@ -7,7 +7,7 @@
 * `library bios` checks BIOS files against the libretro md5s, copies them and warns about systems missing a required BIOS
 * `library configure` points RetroArch (rom browser, BIOS, saves, states, playlists, thumbnails) and PPSSPP at the library, with an optional Tegra 3 performance preset and menu style choice; the settings file is backed up first
 * `library playlists` builds RetroArch playlists named after libretro's databases, each with its system's recommended core as the default
-* `library systems` and `data/systems.list`: 27 systems with folders, extensions, cores, BIOS md5s and aliases in one editable table
+* `library systems` and `data/systems.list`: 26 systems with folders, extensions, cores, BIOS md5s and aliases in one editable table
 * `cores` installs RetroArch cores for armeabi-v7a from libretro's buildbot into the app's core folder through root, with fallbacks per system and the core info files; cached for 30 days, no pinned versions
 * `emulators` installs PPSSPP and Mupen64Plus AE from F-Droid (new `emulators` bundle) and takes your own ScummVM or DraStic APKs
 * `emulation`: guided path through library, RetroArch, configure, cores, emulators, games, BIOS, playlists and console mode
@@ -21,6 +21,11 @@
 * New `tools` bundle: Terminal Emulator and primitive ftpd
 * README: expected emulator performance chart (`docs/emulator-performance.svg`, drawn by `docs/performance_chart.py`) with a per-system table of emulators and notes
 * README: using a USB drive for games, with recommended drive type, size, power and format, Linux formatting steps, CHD/CSO tips and filling the drive on the PC
+* `library prep-usb DIR` (on the PC, no OUYA needed): makes a `ROMs` folder in a USB drive's root with a folder per supported system plus `bios`, each with a README.txt naming its file types, emulator and BIOS files; safe to rerun
+* `library check-usb DIR` (on the PC): counts games per system, flags files RetroArch will not list or that sit outside a system folder, checks BIOS md5s, warns about missing required BIOS
+* `library setup` on the OUYA spots a prepared drive, lists it first and uses its folders as they are; the default library folder name is now `ROMs`
+* `library configure` offers RetroArch's menu screensaver for plasma and OLED TVs
+* BIOS checks no longer use `find -maxdepth`, which is not POSIX
 * README and the Alpine prompt now say to keep Alpine on /data, since stock Android does not mount ext4 USB drives on its own
 * Removed the stale `libreouya` script, a 1.0.0 copy of `LibreOuya.sh`
 * `push-roms` and `push-bios` now go through the library

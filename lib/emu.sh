@@ -160,6 +160,8 @@ cmd_emulation() {
 	heading "Guided emulation setup"
 	say "Library on internal storage or USB, RetroArch with cores, standalone emulators, your games"
 	say "and BIOS files, playlists, and optionally RetroArch at boot. Each step asks first."
+	say "Filling a USB drive on this PC instead? Run ./LibreOuya.sh library prep-usb on it first,"
+	say "copy your games in, plug it into the OUYA, then run this. Step 1 finds the drive."
 	if ! lib_load; then
 		if ask "Step 1: set up the game library (where games and BIOS files live)?"; then library_setup || true; fi
 	else
@@ -175,11 +177,11 @@ cmd_emulation() {
 	if [ -n "$LO_RA_PKG" ] && ask "Step 3: point RetroArch (and PPSSPP) at the library?"; then library_configure || true; fi
 	if [ -n "$LO_RA_PKG" ] && ask "Step 4: install RetroArch cores (needs root)?"; then cmd_cores || true; fi
 	if ask "Step 5: standalone emulators (PPSSPP, Mupen64Plus AE, your own APKs)?"; then cmd_emulators || true; fi
-	if ask "Step 6: copy games from this PC?"; then
+	if ask "Step 6: copy games from this PC over the cable (skip if they are already on the USB drive)?"; then
 		dir=$(prompt_value "Folder on this PC with one subfolder per system (nes, snes, psx, ...)" '') || dir=''
 		[ -n "$dir" ] && { library_sync "$dir" || true; }
 	fi
-	if ask "Step 7: check and copy BIOS files from this PC?"; then
+	if ask "Step 7: check and copy BIOS files from this PC (skip if they are already on the USB drive)?"; then
 		dir=$(prompt_value "Folder of BIOS files on this PC" '') || dir=''
 		[ -n "$dir" ] && { library_bios "$dir" || true; }
 	fi
