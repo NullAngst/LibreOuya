@@ -106,6 +106,16 @@ The README chart is `docs/emulator-performance.svg`, drawn from the ratings in `
 
 `data/roms.list` only holds names, file patterns and where the community keeps the files. Once a year, check the links in the last field still lead somewhere, and add any new OUYA ROM people report working.
 
+## 6.8 The setup guide
+
+`New_Ouya_Setup.md` quotes LibreOuya's questions word for word. When a prompt, menu label or step order changes, search the guide for the old wording and update it in the same commit. A quick way to list every question the code asks:
+
+```
+grep -hn 'ask "\|choose "\|confirm_word \|pause "\|prompt_value "' lib/*.sh
+```
+
+Package names in its step 2 change rarely; check them when a distro renames one (for example a whiptail or android-tools split).
+
 ## 7. adb and platform-tools
 
 New platform-tools releases occasionally change how `adb install` or `adb sideload` talk to old devices. LibreOuya installs with `push` + `pm install` to stay clear of that, but after a platform-tools update, run `./LibreOuya.sh -n status` against a real OUYA and one real `install` to confirm.
