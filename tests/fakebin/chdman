@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Fake chdman for tests: "createcd -i in.cue -o out.chd" writes a small file,
+# "verify -i out.chd" passes unless FAKE_CHD_BAD names that file.
+set -euo pipefail
+cmd=${1:-}
+shift || true
+in='' out=''
+while [ "$#" -gt 0 ]; do
+	case $1 in
+	-i) in=$2; shift 2 ;;
+	-o) out=$2; shift 2 ;;
+	*) shift ;;
+	esac
+done
+case $cmd in
+createcd)
+	[ -f "$in" ] || { printf 'Error: %s not found\n' "$in" >&2; exit 1; }
+	printf 'MComprHD fake of %s\n' "$(basename -- "$in")" >"$out"
+	printf 'Compression complete ... final ratio = 50.0%%\n'
+	;;
+verify)
+	[ -f "$in" ] || exit 1
+	case " ${FAKE_CHD_BAD:-} " in *" $(basename -- "$in") "*) printf 'Error: verify failed\n' >&2; exit 1 ;; esac
+	grep -q '^MComprHD' "$in"
+	;;
+*) exit 1 ;;
+esac

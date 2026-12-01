@@ -115,7 +115,7 @@ Logs of every run, including every command and every answer you gave, land in `~
 | `bundle [NAME]` | F-Droid sets; no name lists them |
 | `certs status\|update\|restore` | Root certificates Android 4.1 lacks |
 | `emulation` | Guided games setup, start to finish |
-| `library prep-usb DIR`, `library check-usb DIR` | On the PC: make a USB drive's `ROMs` folders, check what's been copied onto it |
+| `library prep-usb DIR`, `library check-usb DIR`, `library chd DIR` | On the PC: make a USB drive's `ROMs` folders, check what's been copied onto it, convert CD games to `.chd` |
 | `library setup\|status\|sync DIR [SYSTEM]\|bios DIR\|configure\|playlists\|systems` | The game library on the OUYA |
 | `retroarch`, `cores [SYSTEM...]`, `emulators` | RetroArch, its cores, standalone emulators |
 | `saves backup\|restore`, `console on\|off` | Saves to and from the PC, RetroArch at boot |
@@ -253,6 +253,17 @@ When LibreOuya builds playlists, it looks inside folders at any depth. Each `.cu
 
 Multi-disc games are matched on "(Disc 1)", "(Disc 2)" and so on in the file names, whether the discs share a folder, sit in subfolders of one game folder, or are separate top-level folders. Each set gets an `.m3u` listing its discs in order, placed in the folder the discs share. That way the game shows up once in RetroArch, and Disc Control in the quick menu swaps discs when the game asks. A game that already has an `.m3u` is left alone. `check-usb` writes them for a drive filled on the PC, and `library sync` writes them when it copies over the cable.
 
+### CD games as CHD
+
+`library chd <drive>` converts `.cue`/`.bin` games for PlayStation, Sega CD and PC Engine CD to `.chd`. That's one compressed file per disc, usually a good deal smaller, with no track files to get renamed or lost. It runs on your PC and uses MAME's `chdman` to do the work (`mame-tools` on Debian, Ubuntu, Fedora and Arch, or whichever your distro calls it).
+
+- Each new `.chd` is verified with `chdman verify` before anything else happens. One that fails is removed, and its `.cue`/`.bin` files are left alone.
+- It asks whether to delete the `.cue` and `.bin` files after a successful conversion. If you keep them, playlists list only the `.chd`.
+- `.m3u` files for multi-disc games are updated to point at the new `.chd` files.
+- Games whose `.cue` names a missing track are skipped; `check-usb` lists those.
+
+`check-usb` offers the same conversion at the end when `chdman` is installed. It takes a while: each disc is a few minutes of CPU time.
+
 ### Copying games over the cable
 
 `library sync ~/roms` copies from a folder with one subfolder per system. Folder names are matched loosely, so `Genesis`, `megadrive` and `md` all land in `megadrive`, and `PS1` lands in `psx`. Folders it doesn't recognise get a chooser. One system's games without subfolders: `library sync ~/roms/snes snes`.
@@ -316,6 +327,21 @@ These are my expectations for a Tegra 3 with OpenGL ES 2.0, not measurements yet
 | PSP | PPSSPP 1.19 | Slow, a few games playable | 2D and light 3D titles |
 | Dreamcast | none | Not worth it | Flycast needs OpenGL ES 3.0 |
 | GameCube, Wii | none | Not possible | |
+
+### Controls
+
+RetroArch has a built-in profile for the OUYA controller and applies it by itself:
+
+| OUYA controller | In games |
+| --- | --- |
+| O, U, Y, A | The face buttons, laid out like a SNES pad (O is B, A is A, U is Y, Y is X) |
+| Click the right stick (R3) | Start |
+| Click the left stick (L3) | Select |
+| OUYA button | Opens RetroArch's menu (save states, disc swap, quit) |
+
+The OUYA controller has no Start or Select buttons, so the sticks stand in for them. RetroArch's input screen labels them the other way round; the table above is what they do.
+
+Other USB or Bluetooth controllers get no menu button on Android. `library configure` offers to let holding Start for 2 seconds open the menu, so any controller has a way back. (Not L3 + R3, the usual choice: on the OUYA controller that's Select + Start, which plenty of games use.)
 
 ### Saves and console mode
 

@@ -21,6 +21,7 @@ LO_MENU=(
 	"emulation|Games and emulators|Guided emulation setup, start to finish"
 	"library prep-usb|Games and emulators|Prepare a USB drive on this PC (ROMs folder per system)"
 	"library check-usb|Games and emulators|Check a USB drive on this PC (games, BIOS files)"
+	"library chd|Games and emulators|Convert .cue/.bin CD games to .chd on this PC"
 	"library setup|Games and emulators|Set up the game library on the OUYA (internal or USB)"
 	"library status|Games and emulators|What is in the library"
 	"library sync|Games and emulators|Copy games from this PC (new and changed only)"
@@ -152,10 +153,14 @@ menu_action() {
 		b=$(prompt_value "System for that folder (empty if it has a subfolder per system; library systems lists them)" '') || return 0
 		if [ -n "$b" ]; then library_sync "$a" "$b"; else library_sync "$a"; fi
 		;;
-	"library prep-usb" | "library check-usb")
-		a=$(prompt_value "The USB drive's folder on this PC (Kubuntu mounts it like /media/<you>/<label>)" '') || return 0
+	"library prep-usb" | "library check-usb" | "library chd")
+		a=$(prompt_value "The USB drive's folder on this PC (often /media/<you>/<label>)" '') || return 0
 		[ -n "$a" ] || return 0
-		if [ "$cmd" = "library prep-usb" ]; then library_prep "$a"; else library_check_usb "$a"; fi
+		case $cmd in
+		"library prep-usb") library_prep "$a" ;;
+		"library check-usb") library_check_usb "$a" ;;
+		*) library_chd "$a" ;;
+		esac
 		;;
 	"library bios")
 		a=$(prompt_value "Folder of BIOS files on this PC" '') || return 0

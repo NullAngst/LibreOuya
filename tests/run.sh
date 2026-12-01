@@ -292,6 +292,39 @@ check "playlist: labels from file names, sorted by label" '["Crash (USA)","Fear 
 check "playlist: full path into the subfolder" "/mnt/usbdrive/ROMs/psx/RE2/Resident Evil 2 (USA).m3u" "$(printf '%s' "$pl" | jq -r '.items[2].path')"
 LO_LIB_ROOT=''
 
+# ---- CHD conversion (fake chdman from tests/fakebin)
+cs=$T_TMP/chd/ROMs
+mkdir -p "$cs/psx/Fifth Element, The (USA)" "$cs/psx/RE2/Disc 1" "$cs/psx/RE2/Disc 2" "$cs/psx/Broken" "$cs/segacd"
+touch "$cs/.libreouya"
+f="$cs/psx/Fifth Element, The (USA)"
+printf 'track1' >"$f/Fifth Element, The (USA) (Track 01).bin"
+printf 'track2' >"$f/Fifth Element, The (USA) (Track 02).bin"
+printf 'FILE "Fifth Element, The (USA) (Track 01).bin" BINARY\r\nFILE "Fifth Element, The (USA) (Track 02).bin" BINARY\r\n' >"$f/Fifth Element, The (USA).cue"
+for n in 1 2; do
+	printf 'x' >"$cs/psx/RE2/Disc $n/RE2 (Disc $n).bin"
+	printf 'FILE "RE2 (Disc %s).bin" BINARY\n' "$n" >"$cs/psx/RE2/Disc $n/RE2 (Disc $n).cue"
+done
+printf 'Disc 1/RE2 (Disc 1).cue\nDisc 2/RE2 (Disc 2).cue\n' >"$cs/psx/RE2/RE2.m3u"
+printf 'FILE "gone.bin" BINARY\n' >"$cs/psx/Broken/Broken.cue"
+check "cue_tracks: quoted names, CRLF" $'Fifth Element, The (USA) (Track 01).bin\nFifth Element, The (USA) (Track 02).bin' "$(cue_tracks "$f/Fifth Element, The (USA).cue")"
+check "chd: candidates skip games with missing tracks" 3 "$(chd_candidates "$cs/psx" | grep -c .)"
+check "chd: a drive means its CD system folders" $'psx\nsegacd' "$(chd_dirs "$T_TMP/chd" | xargs -I{} basename {})"
+chmod +x "$T_ROOT/tests/fakebin/chdman"
+out=$( (ask() { return 0; }; PATH=$T_ROOT/tests/fakebin:$PATH FAKE_CHD_BAD='RE2 (Disc 2).chd' library_chd "$T_TMP/chd") 2>&1) || true
+r=0; [ -f "$f/Fifth Element, The (USA).chd" ] && [ ! -e "$f/Fifth Element, The (USA).cue" ] && [ ! -e "$f/Fifth Element, The (USA) (Track 01).bin" ] || r=1
+check "chd: converted, verified, then the .cue and every track removed" 0 "$r"
+r=0; [ ! -e "$cs/psx/RE2/Disc 2/RE2 (Disc 2).chd" ] && [ -f "$cs/psx/RE2/Disc 2/RE2 (Disc 2).cue" ] && [ -f "$cs/psx/RE2/Disc 2/RE2 (Disc 2).bin" ] || r=1
+check "chd: a failed verify removes the .chd and keeps the originals" 0 "$r"
+check "chd: m3u points at the .chd only where it exists" $'Disc 1/RE2 (Disc 1).chd\nDisc 2/RE2 (Disc 2).cue' "$(cat "$cs/psx/RE2/RE2.m3u")"
+case $out in *'Converted 2 of 3 game(s), 1 failed'*) r=0 ;; *) r=1 ;; esac
+check "chd: summary counts failures" 0 "$r"
+r=0; [ -f "$cs/psx/Broken/Broken.cue" ] || r=1
+check "chd: a game with missing tracks is left alone" 0 "$r"
+listing=$'== psx\nGame/Game.cue\nGame/Game.bin\nGame/Game.chd\nOther.cue'
+check "playlist: a .chd hides the .cue it was made from" $'Game/Game.chd\nOther.cue' "$(lib_entries "$listing" '' psx)"
+r=0; top_readme | grep -q 'Start is clicking the right stick (R3)' || r=1
+check "prep-usb README explains the OUYA controller's Start and Select" 0 "$r"
+
 # ---- Alpine folder safety
 for v in /data/local/libreouya/linux/rootfs /mnt/usbdrive/alpine/rootfs; do
 	r=0; linux_path_ok "$v" || r=1; check "linux path ok: $v" 0 "$r"

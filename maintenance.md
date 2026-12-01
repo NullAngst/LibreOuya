@@ -92,6 +92,12 @@ Anything that isn't 200: swap in a replacement core in `data/systems.list`. Libr
 
 Also check the F-Droid pages for RetroArch, PPSSPP and Mupen64Plus AE: when one of them drops Android 4.1, the picker falls back to older builds by itself, but the README's "What runs" notes may need a line.
 
+## 6.55 Controller profile and chdman
+
+- Check the OUYA profile RetroArch ships still maps Select to `106` (L3), Start to `107` (R3) and the menu to `82`: `android/OUYA.cfg` in github.com/libretro/retroarch-joypad-autoconfig. If it changes, update the Controls tables in README.md and New_Ouya_Setup.md and the text in `library_configure` and `top_readme`.
+- `input_menu_toggle_gamepad_combo = 7` is "hold Start (2 seconds)". The numbers are listed in the sample `retroarch.cfg` in the RetroArch repo; check them if RetroArch adds or reorders combos.
+- `chdman createcd -i X.cue -o X.chd` and `chdman verify -i X.chd` are what `library chd` runs. Run `chdman` with no arguments after a MAME update to make sure both are still there.
+
 ## 6.6 Root certificates and Alpine
 
 - `curl -s https://curl.se/ca/cacert.pem.sha256` should print a hash and `cacert.pem`. If the format changes, fix the `cut` in `certs_update` (`lib/certs.sh`).
