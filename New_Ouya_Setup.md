@@ -103,6 +103,7 @@ What each one is for:
 | `unzip` | Unpacking RetroArch cores |
 | `whiptail` (from `newt`) | The menus in `LibreOuyaTUI.sh` (`dialog` works too) |
 | `dosfstools`, `parted` | Formatting the game drive |
+| `chdman` (optional, from `mame-tools`) | Shrinking `.cue`/`.bin` CD games into `.chd` files in step 6.6 |
 
 `openssl` and `tar` are needed too, and every distro already ships them.
 
@@ -265,6 +266,12 @@ This reads the drive and reports, without changing anything:
 - systems with games but missing a BIOS they need (Sega CD, PC Engine CD, Lynx, Neo Geo)
 
 At the end it asks `Fix it on the drive: write N .m3u file(s) for multi-disc games and give N BIOS file(s) the names the emulators look for?`. Answer `y`. An `.m3u` is a small text list of a game's discs, so the game shows up once in RetroArch and can swap discs. The BIOS renames give files the exact names the emulators search for, for example `SCPH-1001.bin` becomes `scph1001.bin`.
+
+If `chdman` is installed (it comes in the `mame-tools` package on Debian, Ubuntu, Fedora and Arch), it then offers to convert `.cue`/`.bin` PlayStation, Sega CD and PC Engine CD games into `.chd` files: `Convert them now with chdman?`. A `.chd` holds a whole disc in one compressed file, usually a good deal smaller. If you say yes, it asks whether to delete each game's `.cue` and `.bin` files once its `.chd` is made and checked. Saying no keeps both, and the playlists use the `.chd`. Each disc takes a few minutes. You can also run it on its own any time:
+
+```
+./LibreOuya.sh library chd /media/<your-username>/OUYAGAMES
+```
 
 Run `check-usb` again until it reports nothing you care about.
 
@@ -538,8 +545,9 @@ Your drive isn't listed? Unplug it, plug it back in, wait ten seconds, and run `
 4. It lists the settings it will change, such as where to open games from and where to find BIOS files. Saves and save states stay on the OUYA's internal storage, so unplugging the drive never takes your progress with it.
 5. `Also apply the OUYA performance settings (threaded video on, rewind, run-ahead and shaders off)?`: `y`. These are the settings that matter on hardware this old.
 6. `Is the TV a plasma (or OLED)? Turns on RetroArch's menu screensaver after 2 minutes to avoid burn-in`: `y` for plasma and OLED TVs. Those can permanently keep the ghost of an image left on screen too long. LCD TVs don't need it.
-7. `RetroArch menu style?`: **ozone** is the clean one made for TVs, **rgui** is the fastest. Pick ozone unless the menu feels slow.
-8. `Write N change(s) to retroarch.cfg?`: `y`. The old settings file is backed up first.
+7. It explains the OUYA controller's controls (see [Controls](#controls) below) and asks `Also let holding Start for 2 seconds open the menu? (a way back for other controllers, which have no OUYA button)`. `y` if you'll ever use a controller other than the OUYA's own. It does nothing to the OUYA controller.
+8. `RetroArch menu style?`: **ozone** is the clean one made for TVs, **rgui** is the fastest. Pick ozone unless the menu feels slow.
+9. `Write N change(s) to retroarch.cfg?`: `y`. The old settings file is backed up first.
 
 ### Step 4: cores
 
@@ -572,6 +580,19 @@ It reads the drive, builds one playlist per system with games, and lists them:
 `Write N playlist(s) to /sdcard/RetroArch/playlists?`: `y`. Each playlist launches games with the right core, so in RetroArch you pick a system, pick a game, and play.
 
 For box art, in RetroArch: **Main Menu > Online Updater > Playlist Thumbnails Updater**, then pick each playlist.
+
+### Controls
+
+RetroArch sets up the OUYA controller by itself. The controller has no Start or Select buttons, so the sticks stand in for them:
+
+| OUYA controller | In games |
+| --- | --- |
+| O, U, Y, A | The face buttons |
+| Click the right stick (R3) | Start |
+| Click the left stick (L3) | Select |
+| OUYA button | RetroArch's menu: save and load states, swap discs, quit the game |
+
+RetroArch's own input screen labels R3 and L3 the other way round; the table is what they actually do. With another controller, hold Start for 2 seconds to open the menu, if you said yes to that above.
 
 ### Step 9: console mode
 

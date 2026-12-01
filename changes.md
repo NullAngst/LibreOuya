@@ -1,5 +1,16 @@
 # Changes
 
+2026.11.30 - Controls and CHD conversion
+
+* `library configure` explains the OUYA controller's controls (RetroArch's built-in profile: Start is R3, Select is L3, the OUYA button opens the menu) and offers "hold Start for 2 seconds" as a menu shortcut for other controllers, which get none on Android; L3 + R3 is avoided since that is Select + Start on the OUYA pad
+* A prepared drive's top README.txt lists those controls; README and New_Ouya_Setup.md have a Controls table
+* `library chd DIR` (on the PC): converts PlayStation, Sega CD and PC Engine CD .cue/.bin games to .chd with MAME's chdman, verifies each with `chdman verify` before touching the originals, optionally deletes the .cue and every .bin it lists, points .m3u files at the new .chd files, and skips games with missing tracks
+* `check-usb` offers the conversion when chdman is installed and says how to get it when not
+* Playlists list a .chd and hide the .cue it was made from when both are kept
+* Tests: a fake chdman covers conversion, a failed verify, deletion, .m3u updates and the playlist rule
+
+Reasons for changes: the OUYA controller has no Start or Select, which is the first thing anyone hits in a SNES or PS1 game, and RetroArch's labels for them are swapped. CHD turns a .cue with ten .bin tracks into one smaller file and removes the most common reason a CD game will not start.
+
 2026.11.30 - Documentation
 
 * New `New_Ouya_Setup.md`: a step-by-step guide from a new or freshly reset OUYA to playing games from a USB drive, with every command, what it does, the questions LibreOuya asks and what to answer, how to find device names, mount points, serials and IP addresses, and troubleshooting

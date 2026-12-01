@@ -301,7 +301,9 @@ top_readme() {
 	printf 'Then plug this drive into the OUYA and run ./LibreOuya.sh emulation (or library setup,\n'
 	printf 'library configure, cores and library playlists). Setup finds this folder by itself.\n'
 	printf 'After adding more games later, run ./LibreOuya.sh library playlists again.\n\n'
-	printf 'Do not rename the system folders; RetroArch playlists are built from them.\n'
+	printf 'Do not rename the system folders; RetroArch playlists are built from them.\n\n'
+	printf 'Controls with the OUYA controller: Start is clicking the right stick (R3), Select is\n'
+	printf 'clicking the left stick (L3), and the OUYA button opens RetroArch'"'"'s menu.\n'
 }
 
 # usb_root <dir> : the ROMs folder for a drive path, or the path itself when it
@@ -453,6 +455,26 @@ library_check_usb() {
 		fi
 	fi
 	rm -rf -- "$work"
+	library_check_chd "$dir"
+}
+
+# After a check: offer to turn .cue/.bin games into .chd when chdman is there.
+library_check_chd() {
+	local d n=0
+	while IFS= read -r d; do
+		n=$((n + $(chd_candidates "$d" | grep -c . || true)))
+	done < <(chd_dirs "$1")
+	[ "$n" -gt 0 ] || return 0
+	say ""
+	if command -v chdman >/dev/null 2>&1; then
+		say "$n CD game(s) are .cue/.bin. As .chd they take less space, one file per disc."
+		if ask "Convert them now with chdman?"; then
+			library_chd "$1"
+		fi
+	else
+		say "$n CD game(s) are .cue/.bin. Install chdman (the mame-tools package on most distros) and run"
+		say "./LibreOuya.sh library chd $1 to make them smaller, one file per disc."
+	fi
 }
 
 # cue_missing <dir> : every track named in a .cue under dir that is not next
@@ -461,12 +483,7 @@ cue_missing() {
 	local cue d t
 	find "$1" -type f -name '*.[cC][uU][eE]' | while IFS= read -r cue; do
 		d=$(dirname -- "$cue")
-		tr -d '\r' <"$cue" | awk '
-			toupper($1) == "FILE" {
-				l = $0; sub(/^[ \t]*[Ff][Ii][Ll][Ee][ \t]+/, "", l)
-				if (substr(l, 1, 1) == "\"") { l = substr(l, 2); sub(/".*$/, "", l) } else sub(/[ \t].*$/, "", l)
-				print l
-			}' | while IFS= read -r t; do
+		cue_tracks "$cue" | while IFS= read -r t; do
 			[ -e "$d/$t" ] || printf '%s: missing %s (renamed tracks? the .cue has to list them as they are named)\n' "$cue" "$t"
 		done
 	done
@@ -547,13 +564,16 @@ lib_entries() {
 				e = tolower(substr(file, dot + 1))
 				if (index(exts, "," e ",") == 0) next
 				if (rel in skip) next
-				c++; cand[c] = rel; ce[c] = e; cd[c] = dir
+				c++; cand[c] = rel; ce[c] = e; cd[c] = dir; cs[c] = substr(rel, 1, length(rel) - length(e) - 1)
 				if (e == "cue" || e == "ccd") hascue[dir] = 1
+				if (e == "chd") haschd[cs[c]] = 1
 			}
 			END {
 				for (i = 1; i <= c; i++) {
 					# An .iso or .img next to a .cue is that cue'"'"'s data track.
 					if ((ce[i] == "iso" || ce[i] == "img") && (cd[i] in hascue)) continue
+					# Converted to CHD but the .cue/.bin kept: list the .chd only.
+					if (ce[i] == "cue" && (cs[i] in haschd)) continue
 					print cand[i]
 				}
 			}'
@@ -913,6 +933,20 @@ library_configure() {
 				changes=$((changes + 1))
 			done
 		fi
+		# RetroArch's own OUYA controller profile (retroarch-joypad-autoconfig,
+		# android/OUYA.cfg) maps Select to L3, Start to R3 and the OUYA button to
+		# the menu. Nothing to change for it; other controllers on Android get no
+		# menu combo by default, so offer one that does not clash with L3 + R3.
+		say "Controls with the OUYA controller (RetroArch sets these up by itself):"
+		say "    Start = click the right stick (R3), Select = click the left stick (L3),"
+		say "    the OUYA button opens RetroArch's menu."
+		if ask "Also let holding Start for 2 seconds open the menu? (a way back for other controllers, which have no OUYA button)"; then
+			if [ "$(cfg_get "$local_cfg" input_menu_toggle_gamepad_combo)" != 7 ]; then
+				say "    input_menu_toggle_gamepad_combo -> 7 (hold Start)"
+				cfg_set "$local_cfg" input_menu_toggle_gamepad_combo 7
+				changes=$((changes + 1))
+			fi
+		fi
 		menu=$(choose "RetroArch menu style?" \
 			"keep what it has" \
 			"ozone (clean, made for TVs)" \
@@ -1053,6 +1087,7 @@ cmd_library() {
 	setup) library_setup ;;
 	prep-usb) library_prep "$@" ;;
 	check-usb) library_check_usb "$@" ;;
+	chd) library_chd "$@" ;;
 	status) library_status ;;
 	sync) library_sync "$@" ;;
 	bios) library_bios "$@" ;;
@@ -1065,7 +1100,7 @@ cmd_library() {
 			say "  $(printf '%-13s' "$s") $S_LABEL: $S_NOTE"
 		done < <(sys_ids)
 		;;
-	*) die "usage: LibreOuya.sh library setup|prep-usb DIR|check-usb DIR|status|sync DIR [SYSTEM]|bios DIR|configure|playlists|systems" ;;
+	*) die "usage: LibreOuya.sh library setup|prep-usb DIR|check-usb DIR|chd DIR|status|sync DIR [SYSTEM]|bios DIR|configure|playlists|systems" ;;
 	esac
 }
 

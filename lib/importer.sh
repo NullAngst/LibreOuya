@@ -204,3 +204,142 @@ local_m3u_refs() {
 			done
 		done
 }
+
+# ---- CD games as CHD -------------------------------------------------------------
+# CHD packs a disc's .cue and every .bin track into one compressed file. MAME's
+# chdman does the work; LibreOuya only finds the games, checks each result
+# and tidies up after it.
+
+LO_CHD_SYSTEMS="psx segacd pcenginecd"
+
+# cue_tracks <cue> : the track file names a .cue lists, one per line.
+cue_tracks() {
+	tr -d '\r' <"$1" | awk '
+		toupper($1) == "FILE" {
+			l = $0; sub(/^[ \t]*[Ff][Ii][Ll][Ee][ \t]+/, "", l)
+			if (substr(l, 1, 1) == "\"") { l = substr(l, 2); sub(/".*$/, "", l) } else sub(/[ \t].*$/, "", l)
+			print l
+		}'
+}
+
+# chd_candidates <dir> : every .cue under dir with all its tracks present and
+# no .chd of the same name next to it yet.
+chd_candidates() {
+	local cue d t ok
+	find "$1" -type f -name '*.[cC][uU][eE]' | sort | while IFS= read -r cue; do
+		[ -e "${cue%.*}.chd" ] && continue
+		d=$(dirname -- "$cue")
+		ok=1
+		while IFS= read -r t; do
+			[ -e "$d/$t" ] || ok=0
+		done < <(cue_tracks "$cue")
+		[ "$ok" = 1 ] && printf '%s\n' "$cue"
+	done
+}
+
+# chd_dirs <dir> : where to look. A drive or ROMs folder means its CD systems'
+# folders; any other folder is searched as it is.
+chd_dirs() {
+	local root s
+	root=$(usb_root "$1")
+	if [ -d "$root" ]; then
+		for s in $LO_CHD_SYSTEMS; do
+			[ -d "$root/$s" ] && printf '%s\n' "$root/$s"
+		done
+	else
+		printf '%s\n' "${1%/}"
+	fi
+}
+
+# m3u_use_chd <dir> : point .m3u lines at a disc's .chd once it exists.
+m3u_use_chd() {
+	local m d l changed
+	find "$1" -type f -name '*.[mM]3[uU]' | while IFS= read -r m; do
+		d=$(dirname -- "$m")
+		changed=0
+		while IFS= read -r l || [ -n "$l" ]; do
+			l=${l%$'\r'}
+			case $l in
+			*.[cC][uU][eE])
+				if [ -e "$d/${l%.*}.chd" ]; then
+					l=${l%.*}.chd
+					changed=1
+				fi
+				;;
+			esac
+			printf '%s\n' "$l"
+		done <"$m" >"$m.lotmp"
+		if [ "$changed" = 1 ]; then
+			mv -- "$m.lotmp" "$m"
+			say "  updated $(basename -- "$m") to use the .chd files"
+		else
+			rm -f -- "$m.lotmp"
+		fi
+	done
+}
+
+library_chd() {
+	local dir=${1:-} d cues=() cue n=0 i=0 ok_n=0 fail=0 del=0 kb=0 stem t
+	[ -d "$dir" ] || die "usage: LibreOuya.sh library chd <the USB drive's folder, a ROMs folder, or a folder of .cue/.bin games>"
+	if ! command -v chdman >/dev/null 2>&1; then
+		err "chdman is not installed. It comes with MAME's tools: the mame-tools package on Debian, Ubuntu, Fedora and Arch, or whichever your distro calls it."
+		return 1
+	fi
+	heading "Convert .cue/.bin games to .chd"
+	say "CHD packs a disc's .cue and all its .bin tracks into one compressed file, usually a good deal"
+	say "smaller, with nothing left to get renamed or lost. PCSX ReARMed (PlayStation), Genesis Plus GX"
+	say "(Sega CD) and Beetle PCE Fast (PC Engine CD) read it directly."
+	while IFS= read -r d; do
+		while IFS= read -r cue; do
+			[ -n "$cue" ] && cues+=("$cue")
+		done < <(chd_candidates "$d")
+	done < <(chd_dirs "$dir")
+	n=${#cues[@]}
+	if [ "$n" -eq 0 ]; then
+		say "Nothing to convert: no .cue games without a .chd (games with missing tracks are skipped; check-usb lists those)."
+		return 0
+	fi
+	for cue in "${cues[@]}"; do
+		say "    ${cue#"${dir%/}"/}"
+		d=$(dirname -- "$cue")
+		kb=$((kb + $(cue_tracks "$cue" | while IFS= read -r t; do du -sk -- "$d/$t" | cut -f 1; done | awk '{ s += $1 } END { print s + 0 }')))
+	done
+	say "$n game(s), $(human_bytes $((kb * 1024))) of .cue/.bin. Each one takes a while; chdman uses every CPU core."
+	ask "Convert them? (the .cue/.bin files stay unless you say otherwise next)" || return 0
+	if ask "Delete each game's .cue and .bin files once its .chd is made and verified? (no keeps both; playlists then use the .chd)"; then
+		del=1
+	fi
+	for cue in "${cues[@]}"; do
+		i=$((i + 1))
+		stem=${cue%.*}
+		say "  [$i/$n] $(basename -- "$stem")"
+		if ! act chdman createcd -i "$cue" -o "$stem.chd"; then
+			warn "chdman failed on $(basename -- "$cue"); its files are untouched"
+			rm -f -- "$stem.chd"
+			fail=$((fail + 1))
+			continue
+		fi
+		[ "$LO_DRY" = 1 ] && continue
+		if ! chdman verify -i "$stem.chd" >/dev/null 2>&1; then
+			warn "$(basename -- "$stem").chd did not verify, removed it; the .cue/.bin files are untouched"
+			rm -f -- "$stem.chd"
+			fail=$((fail + 1))
+			continue
+		fi
+		ok_n=$((ok_n + 1))
+		if [ "$del" = 1 ]; then
+			d=$(dirname -- "$cue")
+			while IFS= read -r t; do
+				rm -f -- "$d/$t"
+			done < <(cue_tracks "$cue")
+			rm -f -- "$cue"
+		fi
+	done
+	[ "$LO_DRY" = 1 ] && return 0
+	while IFS= read -r d; do
+		m3u_use_chd "$d"
+	done < <(chd_dirs "$dir")
+	sync
+	ok "Converted $ok_n of $n game(s)$([ "$fail" -gt 0 ] && printf ', %s failed (see above)' "$fail")."
+	say "After the drive is back in the OUYA: ./LibreOuya.sh library playlists"
+}

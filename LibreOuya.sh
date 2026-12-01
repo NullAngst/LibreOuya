@@ -90,6 +90,7 @@ Games and emulators:
   emulation             guided: library, RetroArch, cores, emulators, games, playlists
   library prep-usb DIR  on this PC: make ROMs/<system> folders on a USB drive (no OUYA needed)
   library check-usb DIR on this PC: count games, spot misplaced files, check BIOS files
+  library chd DIR       on this PC: convert .cue/.bin CD games to .chd with chdman
   library setup         pick internal storage or a USB drive, make a folder per system
   library status        what is in the library
   library sync DIR [SYSTEM]
