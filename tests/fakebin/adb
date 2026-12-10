@@ -2,6 +2,7 @@
 # Fake adb for tests. Answers like an OUYA on firmware 1.2.1427 with stock su,
 # including the CRLF line endings and missing exit codes of Android 4.1.
 # FAKE_ROM=cm11   answer like CyanogenMod 11 (API 19) instead
+# FAKE_ROM=a71    answer like the Android 7.1 ROM (API 25) with adb running as root
 # FAKE_RA=1       RetroArch (com.retroarch) is installed
 # FAKE_LIB=1      a game library is set up on /mnt/usbdrive/ROMs
 # FAKE_PREP=1     the USB drive was prepared on a PC (ROMs/.libreouya)
@@ -23,6 +24,19 @@ if [ "${FAKE_ROM:-}" = cm11 ]; then
 	*'getprop ro.build.version.sdk'*) crlf '19'; crlf '__LO_RC=0'; exit 0 ;;
 	*'getprop ro.build.display.id'*) crlf 'cm_ouya-userdebug 4.4.4 KTU84Q'; crlf '__LO_RC=0'; exit 0 ;;
 	*'getprop ro.build.version.incremental'*) crlf 'eng.milaq.20190501'; crlf '__LO_RC=0'; exit 0 ;;
+	esac
+fi
+if [ "${FAKE_ROM:-}" = a71 ]; then
+	case $cmd in
+	*'getprop ro.build.version.sdk'*) crlf '25'; crlf '__LO_RC=0'; exit 0 ;;
+	*'getprop ro.build.display.id'*) crlf 'aosp_ouya-userdebug 7.1.2 N9F27M test-keys'; crlf '__LO_RC=0'; exit 0 ;;
+	*'getprop ro.product.device'*) crlf 'ouya'; crlf '__LO_RC=0'; exit 0 ;;
+	*'getprop ro.debuggable'*) crlf '1'; crlf '__LO_RC=0'; exit 0 ;;
+	'id; echo'*) crlf 'uid=0(root) gid=0(root) context=u:r:su:s0'; crlf '__LO_RC=0'; exit 0 ;;
+	*'sh /data/local/tmp/libreouya/job.sh'*) crlf 'LO_INFO: SUDOMAIN=yes' 'LO_OK'; crlf '__LO_RC=0'; exit 0 ;;
+	*'ls /system/usr/keylayout/Vendor_2836_Product_0001.kl'*) crlf '/system/usr/keylayout/Vendor_2836_Product_0001.kl'; crlf '__LO_RC=0'; exit 0 ;;
+	*'resolve-activity'*) crlf 'priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false' 'com.tvlauncher/.MainActivity'; crlf '__LO_RC=0'; exit 0 ;;
+	*'set-home-activity'*) crlf 'Success'; crlf '__LO_RC=0'; exit 0 ;;
 	esac
 fi
 case $cmd in

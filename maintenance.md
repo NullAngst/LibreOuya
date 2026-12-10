@@ -112,6 +112,16 @@ The README chart is `docs/emulator-performance.svg`, drawn from the ratings in `
 
 `data/roms.list` only holds names, file patterns and where the community keeps the files. Once a year, check the links in the last field still lead somewhere, and add any new OUYA ROM people report working.
 
+## 6.75 Android 7.1 and Moonlight
+
+Every few months:
+
+- Open i12bretro's tutorial (`i12bretro.github.io/tutorials/0075.html`) and compare its file names and steps with the `android7` line in `data/roms.list` and with `android7_install` in `lib/android7.sh`. If the image's TWRP, bootmenu or keylayouts zip is renamed, update the patterns in the catalog line; the tests in `tests/run.sh` use the current names.
+- Check the launchers in `LO_A7_LAUNCHERS` (`lib/android7.sh`) are still on F-Droid with an armeabi-v7a build for Android 7.1 or lower. Replace any that disappeared with another open-source launcher that declares a Home activity.
+- Check F-Droid's Moonlight page (`com.limelight`). If a new release drops Android 4.1, nothing needs changing: the picker keeps choosing the newest build that fits. If Sunshine stops pairing with that build, say so in the README's streaming section.
+
+The Bluetooth fix relies on two things in AOSP 7.1: init reading `/system/etc/init/*.rc` after `mount_all`, and `IBluetoothManager` transactions 5 (`isEnabled`) and 6 (`enable`). Both are fixed for 7.1, so they only need a look if someone runs the fix on a different Android version.
+
 ## 6.8 The setup guide
 
 `New_Ouya_Setup.md` quotes LibreOuya's questions word for word. When a prompt, menu label or step order changes, search the guide for the old wording and update it in the same commit. A quick way to list every question the code asks:
@@ -153,6 +163,8 @@ Run these in order on a box you don't mind reflashing, and note the results in `
 17. `console on`, reboot: RetroArch opens by itself.
 18. `linux setup`, `linux enter` (`cat /etc/alpine-release`, `apk add htop`), `linux ssh on` and log in from the PC, reboot with init.d on and log in again, `linux busybox` then `swap on`, `linux remove` and check `/sdcard` is untouched.
 19. On a ROM (Lineage 11): `rom --from` with the zips, then `status` shows LineageOS and API 19, and a bundle picks newer builds.
+20. Android 7.1: `android7 install` from the extracted image, then `status` shows API 25. `android7 fixes`: note whether root came from su or `adb root`, whether the job ran in the `su` SELinux domain, and whether Bluetooth is on after a reboot (`logcat | grep libreouya_bt` shows init starting it). Check `cmd package set-home-activity` worked or the chooser opened. Then `android7 remove-fixes`. Record the ROM's `ro.build.type`, `ro.product.device` and `getenforce` in `tests/fakebin/adb`'s `a71` mode if they differ.
+21. `bundle streaming` on stock firmware installs Moonlight 12.1; pair it with Sunshine and play something at 720p60.
 
 ## 10. Release
 

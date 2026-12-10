@@ -619,10 +619,13 @@ with no name lists the bundles. Install one with its name, for example:
 | `games` | A few open-source games that work with the controller |
 | `tools` | Terminal Emulator, and primitive ftpd for copying files to the OUYA over the network |
 | `emulators` | PPSSPP and Mupen64Plus AE (same as step 17's step 5) |
+| `streaming` | Moonlight, for playing games that run on your PC, streamed to the TV |
 
 It asks before each app (`Install VLC media player?`), then `Download and verify it?`. LibreOuya picks the newest version of each app that still runs on the OUYA.
 
 Apps that aren't OUYA games show up on the OUYA's home screen under **Make > Software**.
+
+**Streaming PC games.** Moonlight shows your PC's games on the TV and sends the OUYA controller's buttons back. The PC needs [Sunshine](https://github.com/LizardByte/Sunshine) installed. Open Moonlight on the OUYA, pick your PC, and type the PIN it shows into Sunshine's web page on the PC (`https://localhost:47990`). In Moonlight's settings, start at 720p, 60 FPS, H.264 and about 10 Mbps. Plug the OUYA into your router with a network cable if you can; its Wi-Fi is 2.4 GHz only. The README's "PC games with Moonlight" section has more.
 
 ## 19. Optional: network adb
 
@@ -684,7 +687,7 @@ Eject the drive, plug it back into the OUYA, and rebuild the playlists so the ne
 
 **Unplugging the drive.** Quit RetroArch first, and put the drive back in before starting RetroArch again, or its playlists point at games that aren't there.
 
-**More.** The README covers the optional extras: the community game store (`store on`), a DNS ad blocker for your home network (`dns setup`), Alpine Linux running next to Android (`linux setup`), and custom Android ROMs (`roms`).
+**More.** The README covers the optional extras: the community game store (`store on`), a DNS ad blocker for your home network (`dns setup`), Alpine Linux running next to Android (`linux setup`), and custom Android ROMs (`roms`), up to Android 7.1 (`android7 install`, the riskiest step in LibreOuya).
 
 ## 21. Troubleshooting
 

@@ -55,6 +55,8 @@ LO_VERSION='test'
 . "$T_ROOT/lib/linux.sh"
 # shellcheck source=lib/risky.sh
 . "$T_ROOT/lib/risky.sh"
+# shellcheck source=lib/android7.sh
+. "$T_ROOT/lib/android7.sh"
 lo_init_colors
 lo_init_paths
 
@@ -417,6 +419,51 @@ check "cores need RetroArch" 0 "$r"
 out=$(bash "$T_ROOT/LibreOuya.sh" roms </dev/null 2>&1) || true
 case $out in *'rom --from'*'LineageOS 11'*'ouyabootmenu*.zip, then'*) r=0 ;; *) r=1 ;; esac
 check "roms lists the catalog" 0 "$r"
+case $out in *'guided, ./LibreOuya.sh android7 install'*) r=0 ;; *) r=1 ;; esac
+check "roms shows the guided Android 7.1 path" 0 "$r"
+
+# ---- Android 7.1 ROM
+a7=$T_TMP/a7stick
+a7bk=$a7/TWRP/BACKUPS/015d4a8d/2020-05-17--20-43-21_N9F27M_test-keys
+mkdir -p "$a7bk"
+: >"$a7/UNOFFICIAL-twrp-3.2.3-0-SxC-ouya.zip"
+: >"$a7/ouyabootmenu-mlq-v2.0.4.zip"
+: >"$a7/ouya-keylayouts.zip"
+got=$(rom_match "$a7" android7 | while IFS= read -r f; do basename -- "$f"; done)
+check "android7: zips in tutorial order" $'UNOFFICIAL-twrp-3.2.3-0-SxC-ouya.zip\nouyabootmenu-mlq-v2.0.4.zip\nouya-keylayouts.zip' "$got"
+r=0; android7_backup_dir "$a7" >/dev/null || r=1
+check "android7: no system.*.win, no backup found" 1 "$r"
+: >"$a7bk/system.ext4.win000"
+: >"$a7bk/data.ext4.win"
+check "android7: finds the TWRP backup folder" "$a7bk" "$(android7_backup_dir "$a7")"
+got=$(android7_bt_rc)
+case $got in *'seclabel u:r:su:s0'*'on property:sys.boot_completed=1'*'start libreouya_bt'*) r=0 ;; *) r=1 ;; esac
+check "android7: Bluetooth service has a domain and a boot trigger" 0 "$r"
+case $got in *"/system/bin/sh $LO_A7_BT_SH"*) r=0 ;; *) r=1 ;; esac
+check "android7: Bluetooth service runs the installed script" 0 "$r"
+if command -v mksh >/dev/null 2>&1; then
+	r=0; android7_bt_script | mksh -n || r=1
+	check "android7: Bluetooth boot script parses under mksh" 0 "$r"
+fi
+check "streaming bundle has Moonlight" 'fdroid com.limelight' "$(grep '^fdroid' "$T_ROOT/bundles/streaming.list" | cut -d ' ' -f 1,2)"
+out=$(FAKE_ROM=a71 bash "$T_ROOT/LibreOuya.sh" status </dev/null 2>&1) || true
+case $out in *'API 25'*'Root from adb shell: works (shell)'*) r=0 ;; *) r=1 ;; esac
+check "android7: status sees API 25 and adb running as root" 0 "$r"
+: >"$FAKE_ADB_LOG"
+out=$(FAKE_ROM=a71 bash "$T_ROOT/LibreOuya.sh" android7 fixes </dev/null 2>&1) || true
+case $out in *'controller keylayout is in place'*'Fixes done'*) r=0 ;; *) r=1 ;; esac
+check "android7 fixes: checks keylayouts, finishes without a terminal" 0 "$r"
+if grep -q 'bt.rc\|bt.sh' "$FAKE_ADB_LOG"; then r=1; else r=0; fi
+check "android7 fixes: no terminal, Bluetooth files not pushed" 0 "$r"
+out=$(bash "$T_ROOT/LibreOuya.sh" android7 fixes </dev/null 2>&1) || true
+case $out in *'for the Android 7.1 ROM (API 25)'*) r=0 ;; *) r=1 ;; esac
+check "android7 fixes: warns on stock firmware" 0 "$r"
+out=$(bash "$T_ROOT/LibreOuya.sh" -n android7 install "$a7" </dev/null 2>&1) || true
+case $out in *'ouyabootmenu-mlq-v2.0.4.zip'*'2020-05-17--20-43-21_N9F27M_test-keys'*'DANGEROUS'*) r=0 ;; *) r=1 ;; esac
+check "android7 install: lists files, then the DANGEROUS gate" 0 "$r"
+out=$( (find_adb; FAKE_ROM=a71 android7_set_home com.tvlauncher) 2>&1) || true
+case $out in *'set-home-activity com.tvlauncher/.MainActivity'*'com.tvlauncher is the Home app now'*) r=0 ;; *) r=1 ;; esac
+check "android7: sets the launcher as Home" 0 "$r"
 
 # ---- device library under mksh (the OUYA's shell), with /system faked
 if command -v mksh >/dev/null 2>&1; then

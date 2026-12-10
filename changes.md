@@ -1,5 +1,19 @@
 # Changes
 
+2026.12.10 - Feature expansion: Android 7.1 and PC game streaming
+
+* New `streaming` bundle: Moonlight from F-Droid, which lands on 12.1 on stock firmware (it runs on Android 4.1), for playing games streamed from a PC running Sunshine
+* README streaming section split into video and PC games, with Sunshine pairing steps and settings that suit the OUYA (H.264, 720p60, about 10 Mbps, Ethernet over its 2.4 GHz Wi-Fi); the setup guide's app step mentions it
+* `android7 install DIR` (DANGEROUS): guided install of decatf's Android 7.1 AOSP port from i12bretro's extracted image on a USB stick. Checks the stick for the TWRP, bootmenu and keylayouts zips and the TWRP backup, needs boot and recovery backups on the PC, copies the zips to the PC, then walks through CWM (backup, sideload TWRP and the bootmenu), the TWRP restore, and the second flash from the stick or by sideload
+* `android7 fixes`: Bluetooth on at every boot through an init service (`/system/etc/init/libreouya_bt.rc`, in the `su` SELinux domain; a one-time switch-on when that domain is missing), the OUYA controller keylayouts from `ouya-keylayouts.zip` when the ROM lacks them, and a TV launcher (TV Launcher, Couchy or KISS from F-Droid, or your own APK such as Projectivy) set as Home. `android7 remove-fixes` takes them back out
+* Root through `adb root` on debuggable custom ROMs: when adb already runs as root, root jobs and `linux enter` use the shell directly
+* ROM catalog: a `guided` install method for ROMs with their own command; `roms` and `rom --from` know it
+* CWM start and sideload steps shared between `rom` and `android7 install`
+* Version 1.3.0
+* Tests: an `a71` mode in the fake adb (API 25, adb as root), the zip order and backup lookup on a fake stick, the init service text, the boot script under mksh, the fixes run without a terminal, setting the Home app
+
+Reasons for changes: 7.1 is the newest Android the OUYA's Tegra 3 can run, and it opens up apps that need 5.0 to 7.1, but its install was a Windows script and its known problems (Bluetooth off at boot, a phone launcher) had no fix. Streaming covers the games that will never run on the OUYA itself, and Moonlight still has a build for stock firmware.
+
 2026.11.30 - Controls and CHD conversion
 
 * `library configure` explains the OUYA controller's controls (RetroArch's built-in profile: Start is R3, Select is L3, the OUYA button opens the menu) and offers "hold Start for 2 seconds" as a menu shortcut for other controllers, which get none on Android; L3 + R3 is avoided since that is Select + Start on the OUYA pad
