@@ -15,11 +15,11 @@ New to this, or setting up an OUYA for the first time? [New_Ouya_Setup.md](New_O
 
 | Tier | What | Default |
 | --- | --- | --- |
-| Core | Status, firmware check and update to 1.2.1427, getting a fresh box past the setup wizard, root and unroot, APK installs, F-Droid app bundles, root certificate update, network adb, init.d, USB swap, backups, logs | Each step asks |
+| Core | Status, firmware check and update to 1.2.1427, getting a fresh box past the setup wizard, root and unroot, APK installs, F-Droid app bundles (Moonlight for PC game streaming among them), root certificate update, network adb, init.d, USB swap, backups, logs | Each step asks |
 | Games | Game library on internal storage or USB, incremental copies from the PC, BIOS checks, RetroArch with cores installed from the PC, RetroArch and PPSSPP pointed at the library, playlists, standalone emulators, save backups, console mode | Each step asks |
 | Optional | Community store (ouya.cweiske.de, louyapi on the box, or your own stouyapi), LAN DNS blocker on the OUYA's built-in dnsmasq, Alpine Linux in a chroot with SSH | Off |
 | RISKY | Boot, flash and restore a custom recovery (CWM 6.0.3.2 bundled), a catalog of known OUYA ROMs, sideload ROM zips through CWM in the right order | Typed `RISKY` |
-| DANGEROUS | `fastboot boot` a postmarketOS image (nothing written), notes on replacing the bootloader | Typed `DANGEROUS` |
+| DANGEROUS | Guided Android 7.1 install, with fixes afterwards for Bluetooth, keylayouts and the launcher; `fastboot boot` a postmarketOS image (nothing written); notes on replacing the bootloader | Typed `DANGEROUS` |
 
 What it does not do: unlock purchased games, download ROMs, games or BIOS files for you, or run GameCube. The Tegra 3 is too slow and its GPU too old for GameCube emulation.
 
@@ -126,8 +126,9 @@ Logs of every run, including every command and every answer you gave, land in `~
 | `store on\|off` | Optional community store |
 | `dns ...` | Optional DNS blocker |
 | `linux setup\|enter\|run CMD\|ssh on\|off\|busybox\|status\|remove` | Optional Alpine Linux |
+| `android7 fixes [--launcher APK] [--keylayouts ZIP]`, `android7 remove-fixes` | After the Android 7.1 ROM: Bluetooth at boot, keylayouts, a TV launcher |
 | `recovery boot\|flash\|restore`, `roms`, `rom ZIP...`, `rom --from DIR` | RISKY |
-| `pmos-boot IMG`, `uboot` | DANGEROUS |
+| `android7 install DIR`, `pmos-boot IMG`, `uboot` | DANGEROUS |
 
 Options: `-s SERIAL` picks a device when more than one is attached, `-n` is a dry run, `-a` allows a device that doesn't identify as an OUYA, `-t` is TUI mode (what `LibreOuyaTUI.sh` does).
 
@@ -360,10 +361,24 @@ Bundles live in `bundles/*.list`. Each line is `fdroid <package>[|<fallback>...]
 | `games` | Light open-source games that work with a controller |
 | `emulators` | PPSSPP, Mupen64Plus AE |
 | `tools` | Terminal Emulator, primitive ftpd (copy games over Wi-Fi) |
+| `streaming` | Moonlight (play games streamed from your PC) |
 
 ## Streaming
 
+### Video
+
 Plex is out: its Android app has needed Android 5.0 or newer for years, and the OUYA has 4.1. The `media` bundle installs the newest VLC that still supports 4.1, which browses DLNA/UPnP shares on your network.
+
+### PC games with Moonlight
+
+Some games will never run on the OUYA: anything that needs OpenGL ES 3, 64-bit ARM, or more than its 1 GB of RAM. Most PC games and plenty of newer Android ports are in that pile. Your PC can run them and stream the picture to the OUYA, with the controller input going back the other way.
+
+1. On the PC, install [Sunshine](https://github.com/LizardByte/Sunshine) (or whichever your distro packages) and open its web page, `https://localhost:47990`, to set a username and password.
+2. `./LibreOuya.sh bundle streaming` installs Moonlight. On stock firmware that's 12.1, which runs on Android 4.1.
+3. Open Moonlight on the OUYA. It finds the PC on your network; pick it and it shows a PIN.
+4. Type that PIN into Sunshine's web page under PIN. Now the PC's apps show up in Moonlight.
+
+Settings that suit the OUYA: H.264 only (Tegra 3 has no HEVC decoder), 720p at 60 FPS, and around 10 Mbps to start. Raise the bitrate until the picture breaks up, then back off a step. Use the OUYA's Ethernet port if you can, since its Wi-Fi is 2.4 GHz only and that band is where every neighbor's network lives too. The PC should be wired to the router either way.
 
 ## Optional: the community store
 
@@ -433,11 +448,38 @@ Android only lets processes in group 3003 open network sockets. Root is exempt, 
 | LineageOS 11 / CyanogenMod 11 (milaq) | 4.4.4 | Zips through CWM, automated. The best supported one |
 | CyanogenMod 12 (unofficial) | 5.0 | Zips through CWM, automated |
 | i12bretro LineageOS image | 7.1 | CWM backup restored from USB, by hand |
-| i12bretro Android 7.1 | 7.1 | Modified TWRP that swaps partitions, by hand, highest brick risk |
+| Android 7.1 AOSP (decatf, packaged by i12bretro) | 7.1 | Guided: `android7 install`, DANGEROUS, highest brick risk |
 
 `rom --from ~/Downloads/ouya-lineage` takes a folder with a ROM's zips, asks which ROM it is, picks the files and the order (recovery, bootmenu, ROM, keylayouts), and sideloads them. For Lineage 11 that matters: the bootmenu needs a newer CWM than the bundled 6.0.3.2, so the first zip upgrades the recovery to 6.0.4.8, and LibreOuya stops and tells you to restart into the new recovery before sending the rest. `rom a.zip b.zip c.zip` does the same with zips you list in order. Either way it boots CWM, has you make a CWM backup first, and asks before each zip.
 
 A ROM gets you apps that need Android 4.4 or 5.0. It costs you the OUYA launcher and store integration. After it boots, `status` shows the new system, and bundles and emulators pick builds for it automatically. To go back: restore the CWM backup, or `recovery restore` then `flash-stock`.
+
+## DANGEROUS: Android 7.1
+
+Android 7.1 is as new as the OUYA gets. Community ROMs for the Nexus 7 (2012), which has the same Tegra 3 chip, stopped at 7.1 too, so do not expect 8 or later. This is decatf's AOSP port, packaged by i12bretro as a prebuilt image. What it gets you: apps that need Android 5.0 to 7.1, like Projectivy Launcher and newer F-Droid builds. What it costs: the OUYA launcher and store, a riskier install than Lineage 11, and some rough edges.
+
+The install follows i12bretro's [tutorial](https://i12bretro.github.io/tutorials/0075.html), without the Windows script and driver steps:
+
+1. Download `i12bretro_OUYA_Android7_image.zip` from the tutorial, format a USB stick as FAT32, and extract the zip to the stick's root.
+2. `./LibreOuya.sh backup`, so the boot and recovery partitions are on your PC.
+3. `./LibreOuya.sh android7 install /media/you/STICK`, or wherever your stick is mounted. It checks the stick has the TWRP zip, the bootmenu, the keylayouts and the TWRP backup, copies the zips to the PC, then asks you to move the stick to the OUYA through a hub along with a USB keyboard and mouse.
+4. Step 1, in CWM: a CWM backup, then TWRP and the OUYA bootmenu are sideloaded from the PC. The bootmenu is what gets you back into recovery if Android stops booting, so LibreOuya stops if you say it didn't install cleanly.
+5. Step 2, in TWRP with the mouse: restore the backup from the stick, ticking System, Cache and Data. THIS WIPES EVERY APP AND SETTING ON THE OUYA.
+6. Step 3: flash TWRP, the bootmenu and the keylayouts again, from the stick in TWRP or sideloaded from the PC, then reboot.
+
+The TWRP in that image swaps the system and cache partitions, since system (512 MB) is too small for 7.1 and cache (768 MB) is not. Every recovery that does not know about the swap will see the wrong partitions, so stay with that TWRP while you're on 7.1.
+
+After the first boot, turn on USB debugging (Settings > About tablet, tap Build number 7 times, then Settings > Developer options), and run `./LibreOuya.sh android7 fixes`. It needs root, from su or, on a debuggable build, `adb root`. It asks about three things:
+
+- **Bluetooth at boot.** The ROM starts with Bluetooth off every time. The fix adds `/system/etc/init/libreouya_bt.rc`, an init service that runs once boot finishes and switches Bluetooth on through the Bluetooth manager service. Android 7's init refuses to start a service without its own SELinux domain, so this needs the `su` domain a userdebug build has. If root runs anywhere else, LibreOuya says so and only switches Bluetooth on for that boot.
+- **Controller keylayouts.** If `/system/usr/keylayout/Vendor_2836_Product_0001.kl` is missing, it takes `ouya-keylayouts.zip` from your PC and adds the `.kl` files the ROM lacks.
+- **A TV launcher.** TV Launcher or Couchy Launcher from F-Droid, KISS, or an APK you give it, such as Projectivy Launcher (APKs on the Releases page of [spocky/miproja1](https://github.com/spocky/miproja1); free with paid extras, closed source, needs Android 6.0). It then sets the launcher as Home, or opens Android's Home chooser if that fails.
+
+`./LibreOuya.sh android7 remove-fixes` takes the Bluetooth fix and the added keylayouts back out.
+
+Known problems that no fix here touches: the OUYA controller can drop out on this ROM, which is down to the old 3.1 kernel. A wired pad is steadier. Bluetooth pads that pair as classic HID devices work; pads that only speak Bluetooth Low Energy may or may not. LibreOuya was written against the tutorial and the AOSP 7.1 sources, not tested on this ROM, so read every step on the TV before you confirm it.
+
+To go back to stock: boot CWM with `./LibreOuya.sh recovery boot` and restore the CWM backup from step 1, or `recovery restore` then `flash-stock`.
 
 ## DANGEROUS: mainline Linux and the bootloader
 
@@ -462,6 +504,7 @@ Replacing the bootloader with mainline U-Boot erases the whole eMMC, stops stock
 | Swap, DNS, Alpine | `swap off`, `dns remove`, `linux remove` | n/a |
 | Custom recovery | `recovery restore` | `~/.local/state/libreouya/backups/<serial>/*/parts/SOS.img` |
 | Custom ROM | CWM backup restore, or `recovery restore` + `flash-stock` | CWM backup on the OUYA |
+| Android 7.1 fixes | `android7 remove-fixes` | `/sdcard/libreouya/state/a7_*`, keylayout names in `a7_keylayouts.added` |
 
 `backup` copies `/sdcard/libreouya` to the PC too. A factory reset wipes `/sdcard`, so pull it (and `saves backup`) before you reset.
 

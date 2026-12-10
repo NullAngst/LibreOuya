@@ -73,11 +73,14 @@ LO_MENU=(
 	"linux busybox|Optional: Alpine Linux|Install a static BusyBox for Android"
 	"linux status|Optional: Alpine Linux|Alpine status"
 	"linux remove|Optional: Alpine Linux|Remove Alpine and everything in it"
+	"android7 fixes|After the Android 7.1 ROM|Bluetooth at boot, controller keylayouts, TV launcher"
+	"android7 remove-fixes|After the Android 7.1 ROM|Remove those fixes"
 	"recovery boot|RISKY|Boot a recovery image (nothing written)"
 	"recovery flash|RISKY|Flash a custom recovery"
 	"recovery restore|RISKY|Restore the stock recovery"
 	"roms|RISKY|Known OUYA ROMs and what each needs"
 	"rom|RISKY|Install custom ROM zips through CWM"
+	"android7 install|DANGEROUS|Android 7.1 ROM: guided install from a USB stick"
 	"pmos-boot|DANGEROUS|Boot a postmarketOS image (nothing written)"
 	"uboot|DANGEROUS|Notes on replacing the bootloader (not automated)"
 )
@@ -190,6 +193,10 @@ menu_action() {
 		done
 		[ "${#zips[@]}" -gt 0 ] || { say "No zips given."; return 0; }
 		cmd_rom "${zips[@]}"
+		;;
+	"android7 install")
+		a=$(prompt_value "Folder with the extracted i12bretro_OUYA_Android7_image.zip (the USB stick on this PC)" '') || return 0
+		[ -n "$a" ] && cmd_android7 install "$a"
 		;;
 	pmos-boot)
 		a=$(prompt_value "Path to the postmarketOS boot.img" '') || return 0

@@ -112,12 +112,16 @@ cmd_roms() {
 	local id name and api method steps notes where
 	heading "Custom ROMs for the OUYA"
 	say "LibreOuya does not download ROMs: get them from the places below and check them there."
-	say "Install a cwm one with: ./LibreOuya.sh rom --from <folder with the zips> (it picks the order)."
+	say "Install a cwm or guided one with: ./LibreOuya.sh rom --from <folder with the zips> (it picks the order)."
 	while IFS='|' read -r id name and api method steps notes where; do
 		case $id in '' | '#'*) continue ;; esac
 		say ""
 		say "$name  [$id]"
-		say "  Android $and (API $api), install: $([ "$method" = cwm ] && printf 'zips through CWM, automated' || printf 'by hand, LibreOuya boots recovery')"
+		case $method in
+		cwm) say "  Android $and (API $api), install: zips through CWM, automated" ;;
+		guided) say "  Android $and (API $api), install: guided, ./LibreOuya.sh $id install <folder>" ;;
+		*) say "  Android $and (API $api), install: by hand, LibreOuya boots recovery" ;;
+		esac
 		[ "$steps" = - ] || say "  Zips in order: $(printf '%s' "$steps" | sed 's/;/ or /g; s/?/ (optional)/g; s/,/, then /g')"
 		say "  $notes"
 		say "  Files: $where"
@@ -132,7 +136,10 @@ rom_match() {
 	local dir=$1 want=$2 id name and api method steps notes where step alt opt f found
 	while IFS='|' read -r id name and api method steps notes where; do
 		[ "$id" = "$want" ] || continue
-		[ "$method" = cwm ] || die "$name is installed by hand; see ./LibreOuya.sh roms"
+		case $method in
+		cwm | guided) ;;
+		*) die "$name is installed by hand; see ./LibreOuya.sh roms" ;;
+		esac
 		for step in ${steps//,/ }; do
 			opt=0
 			case $step in *'?') opt=1; step=${step%'?'} ;; esac
@@ -159,9 +166,13 @@ rom_from_dir() {
 	[ -d "$dir" ] || die "no folder: $dir"
 	while IFS='|' read -r id name rest; do
 		case $id in '' | '#'*) continue ;; esac
-		case $rest in *'|cwm|'*) ids+=("$id: $name") ;; esac
+		case $rest in *'|cwm|'* | *'|guided|'*) ids+=("$id: $name") ;; esac
 	done <"$LO_ROMS_FILE"
 	pick=$(choose "Which ROM are the zips in $dir for?" "${ids[@]}") || return 0
+	# Guided ROMs have their own command, named after their id.
+	case ${pick%%:*} in
+	android7) cmd_android7 install "$dir"; return ;;
+	esac
 	out=$(rom_match "$dir" "${pick%%:*}") || return 1
 	[ -n "$out" ] || return 1
 	mapfile -t zips <<<"$out"
@@ -175,10 +186,49 @@ is_recovery_zip() {
 	return 1
 }
 
+# Get the OUYA into CWM: boot the bundled image from fastboot (nothing written)
+# or reboot into a CWM that is already flashed. Returns 1 if the user stops.
+rom_start_cwm() {
+	local how
+	how=$(choose "How should CWM start?" \
+		"Boot the bundled CWM 6.0.3.2 from fastboot (nothing written to recovery)" \
+		"CWM is already flashed: reboot into recovery") || return 2
+	case $how in
+	Boot*)
+		fetch_entry cwm_6032 || return 1
+		to_bootloader || return 1
+		ask "Boot CWM now?" || return 2
+		fb boot "$LO_FETCHED" || return 1
+		;;
+	*)
+		if [ "${LO_STATE_NOW:-}" = device ]; then
+			ask "Reboot into recovery now?" || return 2
+			act adb_dev reboot recovery
+		else
+			say "Boot the OUYA into recovery (Alt + PrtScn + i on a USB keyboard if needed)."
+		fi
+		;;
+	esac
+}
+
+# Sideload one zip to a recovery that is waiting in sideload mode.
+# rom_sideload <zip> <where to start sideload, shown to the user>
+# Returns 0 when sent, 1 on a failure, 2 when the user stops.
+rom_sideload() {
+	local z=$1 where=$2
+	say "In recovery: $where"
+	pause "Recovery is waiting for $(basename -- "$z")" || return 2
+	if [ "$LO_DRY" != 1 ]; then
+		wait_adb_state sideload 300 || { err "no sideload mode seen"; return 1; }
+	fi
+	ask "Send $(basename -- "$z")?" || return 2
+	act adb_auto sideload "$z" || { err "sideload of $z failed; read the TV before going on"; return 1; }
+}
+
 # Install one or more zips (recovery, bootmenu, ROM, keylayouts) through CWM's
 # sideload, in the order given.
 cmd_rom() {
-	local z how
+	local z rc
 	if [ "${1:-}" = --from ]; then
 		rom_from_dir "${2:-}"
 		return
@@ -201,38 +251,18 @@ cmd_rom() {
 	if [ "${LO_STATE_NOW:-}" = device ]; then
 		need_recovery_backup || return 1
 	fi
-	how=$(choose "How should CWM start?" \
-		"Boot the bundled CWM 6.0.3.2 from fastboot (nothing written to recovery)" \
-		"CWM is already flashed: reboot into recovery") || return 0
-	case $how in
-	Boot*)
-		fetch_entry cwm_6032 || return 1
-		to_bootloader || return 1
-		ask "Boot CWM now?" || return 0
-		fb boot "$LO_FETCHED" || return 1
-		;;
-	*)
-		if [ "${LO_STATE_NOW:-}" = device ]; then
-			ask "Reboot into recovery now?" || return 0
-			act adb_dev reboot recovery
-		else
-			say "Boot the OUYA into recovery (Alt + PrtScn + i on a USB keyboard if needed)."
-		fi
-		;;
-	esac
+	rc=0
+	rom_start_cwm || rc=$?
+	case $rc in 1) return 1 ;; 2) return 0 ;; esac
 	say ""
 	say "In CWM (keyboard arrows + Enter):"
 	say "  1. backup and restore > backup   (makes a full backup on the OUYA, do not skip)"
 	say "  2. If you are switching from stock or another ROM: wipe data/factory reset (WIPES EVERYTHING)"
 	pause "Backup done" || return 0
 	for z in "$@"; do
-		say "In CWM: install zip > install zip from sideload"
-		pause "CWM is waiting for $(basename -- "$z")" || return 0
-		if [ "$LO_DRY" != 1 ]; then
-			wait_adb_state sideload 300 || { err "no sideload mode seen"; return 1; }
-		fi
-		ask "Send $(basename -- "$z")?" || return 0
-		act adb_auto sideload "$z" || { err "sideload of $z failed; read the TV before going on"; return 1; }
+		rc=0
+		rom_sideload "$z" "install zip > install zip from sideload" || rc=$?
+		case $rc in 1) return 1 ;; 2) return 0 ;; esac
 		if is_recovery_zip "$z" && [ "$z" != "${*: -1}" ]; then
 			say "That zip replaced the recovery. Restart into the new one before the next zip:"
 			say "  In CWM: advanced > reboot recovery (or: go back > reboot recovery)."

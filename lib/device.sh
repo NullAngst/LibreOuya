@@ -269,6 +269,11 @@ push_device_lib() {
 detect_su() {
 	local out
 	[ -n "$LO_SU_METHOD" ] && return 0
+	# adb itself runs as root after "adb root" on a debuggable custom ROM.
+	out=$(dsh id 2>&1) || true
+	case $out in
+	*uid=0*) LO_SU_METHOD=shell && return 0 ;;
+	esac
 	dsh "mkdir -p $LO_DEV_TMP; echo id > $LO_DEV_TMP/probe.sh" >/dev/null
 	out=$(dsh "su < $LO_DEV_TMP/probe.sh" 2>&1) || true
 	case $out in
@@ -319,6 +324,7 @@ root_job() {
 	stdin) out=$(dsh "su < $LO_DEV_TMP/job.sh" 2>&1) || true ;;
 	dashc) out=$(dsh "su -c 'sh $LO_DEV_TMP/job.sh'" 2>&1) || true ;;
 	aosp) out=$(dsh "su 0 sh $LO_DEV_TMP/job.sh" 2>&1) || true ;;
+	shell) out=$(dsh "sh $LO_DEV_TMP/job.sh" 2>&1) || true ;;
 	esac
 	printf '%s\n' "$out" | sed -n 's/^LO_INFO: //p' | say_lines '    '
 	case $out in

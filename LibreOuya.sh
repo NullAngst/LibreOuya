@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-LO_VERSION=1.2.0
+LO_VERSION=1.3.0
 LO_ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 LO_DRY=0
 LO_ANY_DEVICE=0
@@ -40,6 +40,8 @@ fi
 . "$LO_ROOT/lib/dns.sh"
 # shellcheck source=lib/risky.sh
 . "$LO_ROOT/lib/risky.sh"
+# shellcheck source=lib/android7.sh
+. "$LO_ROOT/lib/android7.sh"
 # shellcheck source=lib/library.sh
 . "$LO_ROOT/lib/library.sh"
 # shellcheck source=lib/importer.sh
@@ -125,12 +127,19 @@ Optional:
   linux setup|enter|run CMD|ssh on|off|busybox|status|remove
                         Alpine Linux in a chroot next to Android, SSH from the PC
 
+After the Android 7.1 ROM:
+  android7 fixes [--launcher APK] [--keylayouts ZIP]
+                        Bluetooth on at every boot, OUYA controller keylayouts,
+                        a TV launcher (F-Droid, or your APK such as Projectivy)
+  android7 remove-fixes take the Bluetooth fix and added keylayouts back out
+
 RISKY (typed confirmation):
   recovery boot|flash|restore [IMG]   custom recovery (CWM 6.0.3.2 bundled)
   roms                                known OUYA ROMs and what each needs
   rom ZIP [ZIP...] | rom --from DIR   sideload ROM zips through CWM
 
 DANGEROUS (typed confirmation):
+  android7 install DIR  guided Android 7.1 install from the image on a USB stick
   pmos-boot BOOT.IMG    fastboot boot a postmarketOS image (nothing written)
   uboot                 notes on replacing the bootloader (not automated)
 
@@ -251,6 +260,7 @@ dispatch() {
 	recovery) cmd_recovery "$@" ;;
 	rom) cmd_rom "$@" ;;
 	roms) cmd_roms ;;
+	android7) cmd_android7 "$@" ;;
 	pmos-boot) cmd_pmos_boot "$@" ;;
 	uboot) cmd_uboot ;;
 	*) err "unknown command: $cmd"; usage >&2; return 1 ;;

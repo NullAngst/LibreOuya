@@ -174,6 +174,7 @@ linux_enter() {
 	case $LO_SU_METHOD in
 	dashc) adb_dev_tty shell "su -c 'sh $LO_LINUX_SH enter'" ;;
 	aosp) adb_dev_tty shell "su 0 sh $LO_LINUX_SH enter" ;;
+	shell) adb_dev_tty shell "sh $LO_LINUX_SH enter" ;;
 	*)
 		say "This su only takes commands on stdin, so open a shell and start it yourself:"
 		say "  ./LibreOuya.sh shell, then: su, then: sh $LO_LINUX_SH enter"

@@ -1,0 +1,5 @@
+# Moonlight, to play games streamed from a PC running Sunshine (or GeForce Experience)
+# Format: fdroid <package>[|<fallback package>...] <label>
+# Moonlight 12.1 runs on Android 4.1. Its source now targets Android 5.0, so if a
+# later release drops 4.1, the picker keeps choosing the newest build that fits.
+fdroid com.limelight Moonlight (stream PC games over your network)
